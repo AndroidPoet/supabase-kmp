@@ -25,6 +25,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class AuthAdminClientImplTest {
     private val json: Json = Json { ignoreUnknownKeys = true }
@@ -417,6 +418,26 @@ class AuthAdminClientImplTest {
             assertEquals("oidc", body["provider_type"]?.jsonPrimitive?.content)
             assertEquals("custom:acme", body["identifier"]?.jsonPrimitive?.content)
             assertEquals(true, body["pkce_enabled"]?.jsonPrimitive?.boolean)
+        }
+
+    @Test
+    fun test_createCustomProvider_withClaimsAllowlist_sendsIt() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = createAuthAdminClient(client, serviceRoleKey = "service-role")
+
+            sut.createCustomProvider(
+                CustomProviderCreateRequest(
+                    providerType = CustomProviderType.OIDC,
+                    identifier = "custom:acme",
+                    name = "Acme",
+                    clientId = "client-id",
+                    clientSecret = "client-secret",
+                    customClaimsAllowlist = listOf("department", "groups"),
+                ),
+            )
+
+            assertTrue(client.lastPostBody!!.contains("\"custom_claims_allowlist\":[\"department\",\"groups\"]"))
         }
 
     @Test

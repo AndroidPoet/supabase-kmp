@@ -19,6 +19,10 @@ import io.github.androidpoet.supabase.auth.models.MfaEnrollResponse
 import io.github.androidpoet.supabase.auth.models.MfaFactorStatus
 import io.github.androidpoet.supabase.auth.models.MfaFactorType
 import io.github.androidpoet.supabase.auth.models.MfaListFactorsResponse
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodeVerifyRequest
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodes
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodesGenerateRequest
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodesStatus
 import io.github.androidpoet.supabase.auth.models.MfaUnenrollResponse
 import io.github.androidpoet.supabase.auth.models.MfaVerifyRequest
 import io.github.androidpoet.supabase.auth.models.MfaVerifyResponse
@@ -746,6 +750,56 @@ internal class AuthClientImpl(
         client
             .delete(
                 endpoint = "${AuthPaths.FACTORS}/$factorId",
+                headers = bearerHeaders(accessToken),
+            ).deserialize()
+
+    override suspend fun mfaRecoveryCodesStatus(
+        accessToken: String,
+    ): SupabaseResult<MfaRecoveryCodesStatus> =
+        client
+            .get(
+                endpoint = AuthPaths.RECOVERY_CODES,
+                headers = bearerHeaders(accessToken),
+            ).deserialize()
+
+    override suspend fun mfaGenerateRecoveryCodes(
+        accessToken: String,
+        friendlyName: String?,
+    ): SupabaseResult<MfaRecoveryCodes> =
+        client
+            .post(
+                endpoint = AuthPaths.RECOVERY_CODES,
+                // The body is optional server-side; send one only when there is a name.
+                body = friendlyName?.let { defaultJson.encodeToString(MfaRecoveryCodesGenerateRequest(it)) },
+                headers = bearerHeaders(accessToken),
+            ).deserialize()
+
+    override suspend fun mfaRegenerateRecoveryCodes(
+        accessToken: String,
+    ): SupabaseResult<MfaRecoveryCodes> =
+        client
+            .post(
+                endpoint = "${AuthPaths.RECOVERY_CODES}/regenerate",
+                headers = bearerHeaders(accessToken),
+            ).deserialize()
+
+    override suspend fun mfaVerifyRecoveryCode(
+        accessToken: String,
+        code: String,
+    ): SupabaseResult<MfaVerifyResponse> =
+        client
+            .post(
+                endpoint = "${AuthPaths.RECOVERY_CODES}/verify",
+                body = defaultJson.encodeToString(MfaRecoveryCodeVerifyRequest(code)),
+                headers = bearerHeaders(accessToken),
+            ).deserialize()
+
+    override suspend fun mfaUnenrollRecoveryCodes(
+        accessToken: String,
+    ): SupabaseResult<MfaUnenrollResponse> =
+        client
+            .delete(
+                endpoint = AuthPaths.RECOVERY_CODES,
                 headers = bearerHeaders(accessToken),
             ).deserialize()
 

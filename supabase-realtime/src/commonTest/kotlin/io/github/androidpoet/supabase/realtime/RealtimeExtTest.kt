@@ -1,5 +1,6 @@
 package io.github.androidpoet.supabase.realtime
 
+import io.github.androidpoet.supabase.core.result.SupabaseResult
 import io.github.androidpoet.supabase.realtime.models.PresenceState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -124,6 +126,12 @@ private class FakeSubscription : RealtimeSubscription {
     override suspend fun broadcast(event: String, payload: kotlinx.serialization.json.JsonObject) = Unit
 
     override suspend fun broadcastBinary(event: String, payload: ByteArray) = Unit
+
+    override suspend fun broadcastPersisted(
+        event: String,
+        payload: JsonObject,
+        ttlSeconds: Long?,
+    ): SupabaseResult<Unit> = SupabaseResult.Success(Unit)
 
     override suspend fun broadcastWithAck(
         event: String,

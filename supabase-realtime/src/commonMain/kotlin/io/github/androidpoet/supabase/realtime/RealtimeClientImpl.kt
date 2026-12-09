@@ -353,6 +353,7 @@ internal class RealtimeClientImpl(
                 privateChannel = builder.privateChannel,
                 replaySinceMs = builder.replaySinceMs,
                 replayLimit = builder.replayLimit,
+                postgresWaitTimeoutMs = builder.postgresWaitTimeoutMs,
             )
         synchronized(subscriptionsLock) { activeSubscriptions[topic] = subscription }
         // Honor the documented lazy-connect ("the socket connects on the first
@@ -724,56 +725,9 @@ internal class RealtimeClientImpl(
         subscription: ChannelSubscriptionImpl,
     ) {
         val topic = subscription.topic
-        val postgresCallbacks = subscription.postgresCallbacks
-        val receiveOwnBroadcasts = subscription.receiveOwnBroadcasts
-        val acknowledgeBroadcasts = subscription.acknowledgeBroadcasts
-        val presenceKey = subscription.presenceKey
-        val privateChannel = subscription.privateChannel
-        val replaySinceMs = subscription.replaySinceMs
-        val replayLimit = subscription.replayLimit
-        val postgresConfigs =
-            postgresCallbacks.map { config ->
-                buildJsonObject {
-                    put("event", config.event.toWireValue())
-                    put("schema", config.schema)
-                    config.table?.let { put("table", it) }
-                    config.filter?.let { put("filter", it) }
-                }
-            }
         val joinPayload =
             buildJsonObject {
-                put(
-                    "config",
-                    buildJsonObject {
-                        put(
-                            "broadcast",
-                            buildJsonObject {
-                                put("self", JsonPrimitive(receiveOwnBroadcasts))
-                                put("ack", JsonPrimitive(acknowledgeBroadcasts))
-                                if (replaySinceMs != null) {
-                                    put(
-                                        "replay",
-                                        buildJsonObject {
-                                            put("since", JsonPrimitive(replaySinceMs))
-                                            replayLimit?.let { put("limit", JsonPrimitive(it)) }
-                                        },
-                                    )
-                                }
-                            },
-                        )
-                        put(
-                            "presence",
-                            buildJsonObject {
-                                put("enabled", JsonPrimitive(presenceKey.isNotEmpty() || subscription.hasPresenceTracking))
-                                put("key", JsonPrimitive(presenceKey))
-                            },
-                        )
-                        if (postgresConfigs.isNotEmpty()) {
-                            put("postgres_changes", kotlinx.serialization.json.JsonArray(postgresConfigs))
-                        }
-                        put("private", JsonPrimitive(privateChannel))
-                    },
-                )
+                put("config", subscription.joinConfig())
                 put("access_token", JsonPrimitive(currentAccessToken()))
             }
         val joinRef = nextRef()
@@ -789,9 +743,10 @@ internal class RealtimeClientImpl(
         )
         // phx_join is fire-and-forget; without a watchdog a missing phx_reply
         // leaves the subscription stuck in SUBSCRIBING forever. Fail it on timeout.
+        val joinTimeoutMs = subscription.joinTimeoutMs(config.connectionTimeoutMs)
         scope?.launch {
             val resolved =
-                withTimeoutOrNull(config.connectionTimeoutMs) {
+                withTimeoutOrNull(joinTimeoutMs) {
                     subscription.status.first { it != RealtimeSubscription.Status.SUBSCRIBING }
                 }
             if (resolved == null) subscription.markJoinTimedOut()
@@ -881,6 +836,7 @@ internal class ChannelSubscriptionImpl(
     internal val privateChannel: Boolean,
     internal val replaySinceMs: Long?,
     internal val replayLimit: Int?,
+    internal val postgresWaitTimeoutMs: Long? = null,
 ) : RealtimeSubscription {
     // Inbound delivery is best-effort under backpressure. The WebSocket read loop
     // publishes decoded events here from a single coroutine; if it used a suspending
@@ -1042,6 +998,36 @@ internal class ChannelSubscriptionImpl(
 
     override suspend fun broadcast(event: String, payload: JsonObject) {
         send(RealtimeSubscription.SendType.BROADCAST, event, payload)
+    }
+
+    override suspend fun broadcastPersisted(
+        event: String,
+        payload: JsonObject,
+        ttlSeconds: Long?,
+    ): SupabaseResult<Unit> {
+        require(ttlSeconds == null || ttlSeconds > 0) { "ttlSeconds must be positive" }
+        val refusal =
+            when {
+                !privateChannel -> "Realtime only stores broadcasts on private channels; call configurePrivate()"
+                _status.value != RealtimeSubscription.Status.SUBSCRIBED ->
+                    "Channel '$channelName' is not subscribed; cannot store a broadcast"
+                else -> null
+            }
+        if (refusal != null) return SupabaseResult.Failure(SupabaseError(message = refusal))
+        val persist: JsonElement =
+            if (ttlSeconds == null) JsonPrimitive(true) else buildJsonObject { put("ttl", JsonPrimitive(ttlSeconds)) }
+        client.sendBinaryFrame(
+            BinaryBroadcastCodec.encodePush(
+                joinRef = joinRef,
+                ref = client.nextRef(),
+                topic = topic,
+                event = event,
+                payload = payload.toString().encodeToByteArray(),
+                metadata = buildJsonObject { put("persist", persist) }.toString(),
+                jsonPayload = true,
+            ),
+        )
+        return SupabaseResult.Success(Unit)
     }
 
     override suspend fun broadcastBinary(event: String, payload: ByteArray) {

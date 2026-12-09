@@ -922,6 +922,89 @@ class AuthClientImplTest {
             assertTrue(client.lastPostBody?.contains("factor_id") == false)
         }
 
+    // ---- MFA recovery codes ----
+
+    @Test
+    fun test_mfaRecoveryCodesStatus_getsStatusWithBearer() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = AuthClientImpl(client)
+
+            val status = sut.mfaRecoveryCodesStatus(accessToken = "tok")
+
+            assertEquals("/auth/v1/factors/recovery-codes", client.lastGetEndpoint)
+            assertEquals("Bearer tok", client.lastGetHeaders["Authorization"])
+            assertEquals(7, (status as SupabaseResult.Success).value.remaining)
+        }
+
+    @Test
+    fun test_mfaGenerateRecoveryCodes_withoutName_sendsNoBody() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = AuthClientImpl(client)
+
+            val result = sut.mfaGenerateRecoveryCodes(accessToken = "tok")
+
+            assertEquals("/auth/v1/factors/recovery-codes", client.lastPostEndpoint)
+            assertEquals(null, client.lastPostBody)
+            assertEquals(listOf("aaaa-bbbb", "cccc-dddd"), (result as SupabaseResult.Success).value.codes)
+        }
+
+    @Test
+    fun test_mfaGenerateRecoveryCodes_withName_sendsFriendlyName() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = AuthClientImpl(client)
+
+            sut.mfaGenerateRecoveryCodes(accessToken = "tok", friendlyName = "Backup")
+
+            assertEquals("""{"friendly_name":"Backup"}""", client.lastPostBody)
+        }
+
+    @Test
+    fun test_mfaRegenerateRecoveryCodes_postsToRegenerate() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = AuthClientImpl(client)
+
+            sut.mfaRegenerateRecoveryCodes(accessToken = "tok")
+
+            assertEquals("/auth/v1/factors/recovery-codes/regenerate", client.lastPostEndpoint)
+        }
+
+    @Test
+    fun test_mfaVerifyRecoveryCode_sendsCodeAndReturnsSession() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = AuthClientImpl(client)
+
+            val result = sut.mfaVerifyRecoveryCode(accessToken = "tok", code = "aaaa-bbbb")
+
+            assertEquals("/auth/v1/factors/recovery-codes/verify", client.lastPostEndpoint)
+            assertEquals("""{"code":"aaaa-bbbb"}""", client.lastPostBody)
+            assertEquals("acc", (result as SupabaseResult.Success).value.accessToken)
+        }
+
+    @Test
+    fun test_mfaUnenrollRecoveryCodes_deletesRecoveryCodes() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = AuthClientImpl(client)
+
+            sut.mfaUnenrollRecoveryCodes(accessToken = "tok")
+
+            assertEquals("/auth/v1/factors/recovery-codes", client.lastDeleteEndpoint)
+        }
+
+    @Test
+    fun test_mfaRecoveryCodes_toString_redactsCodes() {
+        val codes =
+            io.github.androidpoet.supabase.auth.models
+                .MfaRecoveryCodes(id = "rc", total = 1, codes = listOf("secret-code"))
+
+        assertTrue("secret-code" !in codes.toString())
+    }
+
     // ---- A10: POST /resend type guard ----
 
     @Test
@@ -1076,6 +1159,8 @@ private class FakeSupabaseClient : SupabaseClient {
         lastGetHeaders = headers
         return when {
             endpoint == "/auth/v1/user" -> SupabaseResult.Success(userResponse)
+            endpoint == "/auth/v1/factors/recovery-codes" ->
+                SupabaseResult.Success("""{"id":"rc-1","type":"recovery_code","total":10,"remaining":7}""")
             endpoint == "/auth/v1/passkeys" ->
                 SupabaseResult.Success(
                     """[{"id":"passkey1","friendly_name":"Laptop","created_at":"2026-01-01T00:00:00Z","last_used_at":"2026-01-02T00:00:00Z"}]""",
@@ -1136,6 +1221,9 @@ private class FakeSupabaseClient : SupabaseClient {
                     """{"access_token":"web3-acc","refresh_token":"web3-ref","expires_in":3600,"token_type":"bearer","user":{"id":"u1"}}""",
                 )
             endpoint == "/auth/v1/verify" -> SupabaseResult.Success(verifyResponse)
+            endpoint == "/auth/v1/factors/recovery-codes/verify" -> SupabaseResult.Success(verifyResponse)
+            endpoint == "/auth/v1/factors/recovery-codes" || endpoint == "/auth/v1/factors/recovery-codes/regenerate" ->
+                SupabaseResult.Success("""{"id":"rc-1","type":"recovery_code","total":2,"codes":["aaaa-bbbb","cccc-dddd"]}""")
             endpoint.endsWith("/challenge") ->
                 SupabaseResult.Success("""{"id":"challenge-1","factor_id":"factor-1","expires_at":1893456000}""")
             else -> SupabaseResult.Success("{}")

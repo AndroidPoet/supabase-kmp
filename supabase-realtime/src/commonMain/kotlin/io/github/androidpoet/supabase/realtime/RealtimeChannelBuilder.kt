@@ -27,6 +27,7 @@ public class RealtimeChannelBuilder internal constructor(
     internal var privateChannel: Boolean = false
     internal var replaySinceMs: Long? = null
     internal var replayLimit: Int? = null
+    internal var postgresWaitTimeoutMs: Long? = null
 
     /**
      * Subscribes to database `postgres_changes` and delivers each affected row as
@@ -34,19 +35,23 @@ public class RealtimeChannelBuilder internal constructor(
      * for DELETE).
      *
      * Pass [table] (and [schema], default `public`) to scope the subscription and
-     * [event] to one change type. [filter] is a single `column=op.value` string —
-     * build it with [realtimeFilter] rather than by hand. Realtime allows only one
-     * filter per subscription. For typed rows use the reified `onPostgresChange`
-     * extension; for the change type alongside the row, use the
-     * `(PostgresChangeEvent, JsonObject)` overload.
+     * [event] to one change type. [filter] is a `column=op.value` string (several
+     * comma-joined conditions are ANDed) — build it with [realtimeFilter] rather
+     * than by hand. [select] limits each delivered row to those columns, which
+     * keeps payloads small when a table has large `jsonb`/`bytea` columns; the
+     * columns must be readable by the subscribing role. For typed rows use the
+     * reified `onPostgresChange` extension; for the change type alongside the row,
+     * use the `(PostgresChangeEvent, JsonObject)` overload.
      *
-     * @param filter optional single server-side filter; see [realtimeFilter].
+     * @param filter optional server-side filter; see [realtimeFilter].
+     * @param select optional columns to receive instead of the full row.
      */
     public fun onPostgresChange(
         schema: String = "public",
         table: String? = null,
         filter: String? = null,
         event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+        select: List<String>? = null,
         callback: suspend (JsonObject) -> Unit,
     ): RealtimeChannelBuilder =
         apply {
@@ -56,6 +61,7 @@ public class RealtimeChannelBuilder internal constructor(
                     table = table,
                     filter = filter,
                     event = event,
+                    select = select,
                     callback = callback,
                 )
         }
@@ -65,13 +71,15 @@ public class RealtimeChannelBuilder internal constructor(
      * [PostgresChangeEvent] (INSERT/UPDATE/DELETE) to [callback], so one handler
      * can branch on the change type while still receiving the affected row.
      *
-     * @param filter optional single server-side filter; see [realtimeFilter].
+     * @param filter optional server-side filter; see [realtimeFilter].
+     * @param select optional columns to receive instead of the full row.
      */
     public fun onPostgresChange(
         schema: String = "public",
         table: String? = null,
         filter: String? = null,
         event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+        select: List<String>? = null,
         callback: suspend (PostgresChangeEvent, JsonObject) -> Unit,
     ): RealtimeChannelBuilder =
         apply {
@@ -81,9 +89,29 @@ public class RealtimeChannelBuilder internal constructor(
                     table = table,
                     filter = filter,
                     event = event,
+                    select = select,
                     callback = callback,
                 )
         }
+
+    // Pre-1.1.0 signatures, kept so code compiled against 1.0.x still links.
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun onPostgresChange(
+        schema: String = "public",
+        table: String? = null,
+        filter: String? = null,
+        event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+        callback: suspend (JsonObject) -> Unit,
+    ): RealtimeChannelBuilder = onPostgresChange(schema, table, filter, event, null, callback)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun onPostgresChange(
+        schema: String = "public",
+        table: String? = null,
+        filter: String? = null,
+        event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+        callback: suspend (PostgresChangeEvent, JsonObject) -> Unit,
+    ): RealtimeChannelBuilder = onPostgresChange(schema, table, filter, event, null, callback)
 
     /**
      * Registers [callback] for `broadcast` messages whose `event` name equals
@@ -140,6 +168,23 @@ public class RealtimeChannelBuilder internal constructor(
         }
 
     /**
+     * Makes the join wait until the server confirms every `postgres_changes`
+     * binding is live, instead of reporting `SUBSCRIBED` as soon as the channel is
+     * joined. Without it, a row changed in the moment between the join and the
+     * replication slot catching up can be missed. The server gives up after
+     * [timeoutMs] (default 15 s, its own default) and fails the join; the client's
+     * join watchdog is extended by the same amount plus a 10 s grace.
+     */
+    public fun configurePostgresChanges(
+        waitForSubscription: Boolean = true,
+        timeoutMs: Long = DEFAULT_POSTGRES_WAIT_TIMEOUT_MS,
+    ): RealtimeChannelBuilder =
+        apply {
+            require(timeoutMs > 0) { "timeoutMs must be positive" }
+            postgresWaitTimeoutMs = if (waitForSubscription) timeoutMs else null
+        }
+
+    /**
      * Sets the presence [key] identifying this client among channel members
      * (defaults to a server-assigned key). Use a stable per-user key to dedupe a
      * user across reconnects or devices.
@@ -190,12 +235,14 @@ internal sealed class PostgresCallbackConfig {
     abstract val table: String?
     abstract val filter: String?
     abstract val event: PostgresChangeEvent
+    abstract val select: List<String>?
 
     data class Simple(
         override val schema: String,
         override val table: String?,
         override val filter: String?,
         override val event: PostgresChangeEvent,
+        override val select: List<String>?,
         val callback: suspend (JsonObject) -> Unit,
     ) : PostgresCallbackConfig()
 
@@ -204,6 +251,13 @@ internal sealed class PostgresCallbackConfig {
         override val table: String?,
         override val filter: String?,
         override val event: PostgresChangeEvent,
+        override val select: List<String>?,
         val callback: suspend (PostgresChangeEvent, JsonObject) -> Unit,
     ) : PostgresCallbackConfig()
 }
+
+/** The Realtime server's default for `postgres_changes_options.timeout`. */
+internal const val DEFAULT_POSTGRES_WAIT_TIMEOUT_MS: Long = 15_000
+
+/** Extra time the client allows past the server's wait timeout before failing the join. */
+internal const val POSTGRES_WAIT_ERROR_GRACE_MS: Long = 10_000

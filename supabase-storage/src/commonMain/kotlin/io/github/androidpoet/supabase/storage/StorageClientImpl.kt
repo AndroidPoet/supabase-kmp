@@ -25,11 +25,16 @@ import io.github.androidpoet.supabase.storage.models.IcebergTableRegisterRequest
 import io.github.androidpoet.supabase.storage.models.IcebergTableRenameRequest
 import io.github.androidpoet.supabase.storage.models.IcebergUpdateNamespacePropertiesRequest
 import io.github.androidpoet.supabase.storage.models.IcebergUpdateNamespacePropertiesResponse
+import io.github.androidpoet.supabase.storage.models.LifecycleConfigurationDto
+import io.github.androidpoet.supabase.storage.models.LifecycleRule
+import io.github.androidpoet.supabase.storage.models.LifecycleRuleDto
 import io.github.androidpoet.supabase.storage.models.MoveRequest
+import io.github.androidpoet.supabase.storage.models.NoncurrentVersionExpirationDto
 import io.github.androidpoet.supabase.storage.models.ObjectListRequest
 import io.github.androidpoet.supabase.storage.models.ObjectListV2Request
 import io.github.androidpoet.supabase.storage.models.ObjectListV2Response
 import io.github.androidpoet.supabase.storage.models.ObjectSortByRequest
+import io.github.androidpoet.supabase.storage.models.ObjectVersion
 import io.github.androidpoet.supabase.storage.models.SignedUrlItemResponse
 import io.github.androidpoet.supabase.storage.models.SignedUrlRequest
 import io.github.androidpoet.supabase.storage.models.SignedUrlResponse
@@ -62,6 +67,8 @@ import io.github.androidpoet.supabase.storage.models.VectorObject
 import io.github.androidpoet.supabase.storage.models.VectorPutRequest
 import io.github.androidpoet.supabase.storage.models.VectorQueryRequest
 import io.github.androidpoet.supabase.storage.models.VectorQueryResponse
+import io.github.androidpoet.supabase.storage.models.VersionListing
+import io.github.androidpoet.supabase.storage.models.VersioningStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
@@ -105,7 +112,9 @@ internal class StorageClientImpl(
         public: Boolean,
         fileSizeLimit: Long?,
         allowedMimeTypes: List<String>?,
+        versioningStatus: VersioningStatus?,
     ): SupabaseResult<Bucket> {
+        require(versioningStatus != VersioningStatus.SUSPENDED) { "A new bucket cannot start with versioning SUSPENDED" }
         val body =
             defaultJson.encodeToString(
                 CreateBucketRequest(
@@ -114,6 +123,7 @@ internal class StorageClientImpl(
                     public = public,
                     fileSizeLimit = fileSizeLimit,
                     allowedMimeTypes = allowedMimeTypes,
+                    versioningStatus = versioningStatus,
                 ),
             )
         return client.post(StoragePaths.BUCKET, body = body).deserialize()
@@ -125,7 +135,9 @@ internal class StorageClientImpl(
         public: Boolean?,
         fileSizeLimit: Long?,
         allowedMimeTypes: List<String>?,
+        versioningStatus: VersioningStatus?,
     ): SupabaseResult<Bucket> {
+        require(versioningStatus != VersioningStatus.DISABLED) { "Bucket versioning can be suspended but not disabled" }
         val body =
             defaultJson.encodeToString(
                 UpdateBucketRequest(
@@ -133,6 +145,7 @@ internal class StorageClientImpl(
                     public = public,
                     fileSizeLimit = fileSizeLimit,
                     allowedMimeTypes = allowedMimeTypes,
+                    versioningStatus = versioningStatus,
                 ),
             )
         return client.put("${StoragePaths.BUCKET}/$id", body = body).deserialize()
@@ -152,12 +165,14 @@ internal class StorageClientImpl(
         upsert: Boolean,
         cacheControl: Int?,
         metadata: JsonObject?,
+        contentEncoding: String?,
     ): SupabaseResult<String> {
         val headers =
             buildMap {
                 if (upsert) put("x-upsert", "true")
                 cacheControlHeader(cacheControl)?.let { put("Cache-Control", it) }
                 metadataHeader(metadata)?.let { put(METADATA_HEADER, it) }
+                contentEncoding?.let { put("Content-Encoding", it) }
             }
         return client.postRaw(
             url = "${StoragePaths.OBJECT}/${objectRef(bucket, path)}",
@@ -175,12 +190,14 @@ internal class StorageClientImpl(
         upsert: Boolean,
         cacheControl: Int?,
         metadata: JsonObject?,
+        contentEncoding: String?,
     ): SupabaseResult<String> {
         val headers =
             buildMap {
                 if (upsert) put("x-upsert", "true")
                 cacheControlHeader(cacheControl)?.let { put("Cache-Control", it) }
                 metadataHeader(metadata)?.let { put(METADATA_HEADER, it) }
+                contentEncoding?.let { put("Content-Encoding", it) }
             }
         return client.putRaw(
             url = "${StoragePaths.OBJECT}/${objectRef(bucket, path)}",
@@ -248,11 +265,16 @@ internal class StorageClientImpl(
         path: String,
         download: Boolean,
         fileName: String?,
+        versionId: String?,
     ): SupabaseResult<ByteArray> =
         client
             .rawRequest(
                 method = SupabaseHttpMethod.GET,
-                url = "${StoragePaths.OBJECT_AUTHENTICATED}/${objectRef(bucket, path)}${buildDownloadQuery(download, fileName)}",
+                url =
+                    withVersionId(
+                        "${StoragePaths.OBJECT_AUTHENTICATED}/${objectRef(bucket, path)}${buildDownloadQuery(download, fileName)}",
+                        versionId,
+                    ),
             ).map { it.body }
 
     override suspend fun downloadPublicBytes(
@@ -273,16 +295,20 @@ internal class StorageClientImpl(
         transform: ImageTransformOptions,
         download: Boolean,
         fileName: String?,
+        versionId: String?,
     ): SupabaseResult<ByteArray> =
         client
             .rawRequest(
                 method = SupabaseHttpMethod.GET,
                 url =
-                    buildRenderQuery(
-                        "${StoragePaths.RENDER_IMAGE_AUTHENTICATED}/${objectRef(bucket, path)}",
-                        transform,
-                        download,
-                        fileName,
+                    withVersionId(
+                        buildRenderQuery(
+                            "${StoragePaths.RENDER_IMAGE_AUTHENTICATED}/${objectRef(bucket, path)}",
+                            transform,
+                            download,
+                            fileName,
+                        ),
+                        versionId,
                     ),
             ).map { it.body }
 
@@ -305,8 +331,12 @@ internal class StorageClientImpl(
                     ),
             ).map { it.body }
 
-    override suspend fun info(bucket: String, path: String): SupabaseResult<FileObject> =
-        client.get("${StoragePaths.OBJECT_INFO}/${objectRef(bucket, path)}").deserialize()
+    override suspend fun info(
+        bucket: String,
+        path: String,
+        versionId: String?,
+    ): SupabaseResult<FileObject> =
+        client.get(withVersionId("${StoragePaths.OBJECT_INFO}/${objectRef(bucket, path)}", versionId)).deserialize()
 
     override suspend fun infoPublic(bucket: String, path: String): SupabaseResult<FileObject> =
         client.get("${StoragePaths.OBJECT_INFO_PUBLIC}/${objectRef(bucket, path)}").deserialize()
@@ -341,6 +371,8 @@ internal class StorageClientImpl(
         sortBy: String?,
         sortOrder: SortOrder,
         search: String?,
+        noncurrentVersions: VersionListing?,
+        deleteMarkers: VersionListing?,
     ): SupabaseResult<List<FileObject>> {
         val body =
             defaultJson.encodeToString(
@@ -353,6 +385,8 @@ internal class StorageClientImpl(
                             ObjectSortByRequest(column = it, order = sortOrder.value)
                         },
                     search = search,
+                    noncurrentVersions = noncurrentVersions,
+                    deleteMarkers = deleteMarkers,
                 ),
             )
         return client.post("${StoragePaths.OBJECT_LIST}/$bucket", body = body).deserialize()
@@ -366,6 +400,8 @@ internal class StorageClientImpl(
         withDelimiter: Boolean?,
         sortBy: String?,
         sortOrder: SortOrder,
+        noncurrentVersions: VersionListing?,
+        deleteMarkers: VersionListing?,
     ): SupabaseResult<ObjectListV2Response> {
         val body =
             defaultJson.encodeToString(
@@ -378,6 +414,8 @@ internal class StorageClientImpl(
                         sortBy?.let {
                             ObjectSortByRequest(column = it, order = sortOrder.value)
                         },
+                    noncurrentVersions = noncurrentVersions,
+                    deleteMarkers = deleteMarkers,
                 ),
             )
         return client.post("${StoragePaths.OBJECT_LIST_V2}/$bucket", body = body).deserialize()
@@ -388,6 +426,7 @@ internal class StorageClientImpl(
         fromPath: String,
         toPath: String,
         destinationBucket: String?,
+        sourceVersionId: String?,
     ): SupabaseResult<Unit> {
         val body =
             defaultJson.encodeToString(
@@ -396,6 +435,7 @@ internal class StorageClientImpl(
                     sourceKey = fromPath,
                     destinationKey = toPath,
                     destinationBucketId = destinationBucket,
+                    sourceVersionId = sourceVersionId,
                 ),
             )
         return client.post(StoragePaths.OBJECT_MOVE, body = body).map { }
@@ -413,6 +453,7 @@ internal class StorageClientImpl(
         toPath: String,
         destinationBucket: String?,
         copyMetadata: Boolean?,
+        sourceVersionId: String?,
     ): SupabaseResult<Unit> {
         val body =
             defaultJson.encodeToString(
@@ -422,6 +463,7 @@ internal class StorageClientImpl(
                     destinationKey = toPath,
                     destinationBucketId = destinationBucket,
                     copyMetadata = copyMetadata,
+                    sourceVersionId = sourceVersionId,
                 ),
             )
         return client.post(StoragePaths.OBJECT_COPY, body = body).map { }
@@ -446,12 +488,14 @@ internal class StorageClientImpl(
         download: Boolean,
         fileName: String?,
         transform: ImageTransformOptions?,
+        versionId: String?,
     ): SupabaseResult<String> {
         val body =
             defaultJson.encodeToString(
                 SignedUrlRequest(
                     expiresIn = expiresIn,
                     transform = transform?.toRequest(),
+                    versionId = versionId,
                 ),
             )
         return client
@@ -459,6 +503,39 @@ internal class StorageClientImpl(
             .deserialize<SignedUrlResponse>()
             .map { appendDownloadQuery(resolveStorageUrl(it.signedUrl), download, fileName) }
     }
+
+    override suspend fun deleteObjectVersions(
+        bucket: String,
+        versions: List<ObjectVersion>,
+    ): SupabaseResult<List<FileObject>> {
+        // Same endpoint as deleteObjects: `prefixes` entries may be `{path, versionId}` objects.
+        val body = defaultJson.encodeToString(mapOf("prefixes" to versions))
+        return client
+            .delete(
+                endpoint = "${StoragePaths.OBJECT}/$bucket",
+                body = body,
+            ).deserialize()
+    }
+
+    override suspend fun getBucketLifecycle(id: String): SupabaseResult<List<LifecycleRule>> =
+        client
+            .get("${StoragePaths.BUCKET}/$id/lifecycle")
+            .deserialize<LifecycleConfigurationDto>()
+            .map { it.toRules() }
+
+    override suspend fun updateBucketLifecycle(
+        id: String,
+        rules: List<LifecycleRule>,
+    ): SupabaseResult<List<LifecycleRule>> {
+        val body = defaultJson.encodeToString(LifecycleConfigurationDto(rules.map { it.toDto() }))
+        return client
+            .put("${StoragePaths.BUCKET}/$id/lifecycle", body = body)
+            .deserialize<LifecycleConfigurationDto>()
+            .map { it.toRules() }
+    }
+
+    override suspend fun deleteBucketLifecycle(id: String): SupabaseResult<Unit> =
+        client.delete("${StoragePaths.BUCKET}/$id/lifecycle").map { }
 
     override suspend fun createSignedUrls(
         bucket: String,
@@ -509,12 +586,14 @@ internal class StorageClientImpl(
         upsert: Boolean,
         cacheControl: Int?,
         metadata: JsonObject?,
+        contentEncoding: String?,
     ): SupabaseResult<String> {
         val headers =
             buildMap {
                 if (upsert) put("x-upsert", "true")
                 cacheControlHeader(cacheControl)?.let { put("Cache-Control", it) }
                 metadataHeader(metadata)?.let { put(METADATA_HEADER, it) }
+                contentEncoding?.let { put("Content-Encoding", it) }
             }
         return client.putRaw(
             url = "${StoragePaths.OBJECT_UPLOAD_SIGN}/${objectRef(bucket, path)}?token=${encodeQueryComponent(token)}",
@@ -571,6 +650,7 @@ internal class StorageClientImpl(
         download: Boolean,
         fileName: String?,
         transform: ImageTransformOptions?,
+        versionId: String?,
     ): String {
         // A transform is only honoured on the render route; the object route serves the
         // original bytes and silently ignores transform params, so switch routes accordingly.
@@ -585,6 +665,7 @@ internal class StorageClientImpl(
         if (downloadQuery.isNotBlank()) {
             queryParts += downloadQuery
         }
+        versionId?.let { queryParts += "versionId=${encodeQueryComponent(it)}" }
         return if (queryParts.isEmpty()) base else "$base?${queryParts.joinToString("&")}"
     }
 
@@ -940,6 +1021,34 @@ internal class StorageClientImpl(
     // (binary) uploads (`cacheControl = headers['cache-control'] ?? 'no-cache'`); a `?cacheControl=`
     // query param is silently ignored. Mirror storage-js and send `max-age=<seconds>`.
     private fun cacheControlHeader(cacheControl: Int?): String? = cacheControl?.let { "max-age=$it" }
+
+    // Appends `versionId` to a URL that may already carry a query string.
+    private fun withVersionId(url: String, versionId: String?): String {
+        if (versionId == null) return url
+        val separator = if ('?' in url) '&' else '?'
+        return "$url${separator}versionId=${encodeQueryComponent(versionId)}"
+    }
+
+    private fun LifecycleConfigurationDto.toRules(): List<LifecycleRule> =
+        rules.map {
+            LifecycleRule(
+                noncurrentDays = it.noncurrentVersionExpiration.noncurrentDays,
+                keepNewestNoncurrentVersions = it.noncurrentVersionExpiration.newerNoncurrentVersions,
+                id = it.id,
+                enabled = it.status == "Enabled",
+            )
+        }
+
+    private fun LifecycleRule.toDto(): LifecycleRuleDto =
+        LifecycleRuleDto(
+            id = id,
+            status = if (enabled) "Enabled" else "Disabled",
+            noncurrentVersionExpiration =
+                NoncurrentVersionExpirationDto(
+                    noncurrentDays = noncurrentDays,
+                    newerNoncurrentVersions = keepNewestNoncurrentVersions,
+                ),
+        )
 
     // The storage server reads user-supplied object metadata from the `x-metadata`
     // request header on raw upload/update/upload-to-signed-url calls. The value is

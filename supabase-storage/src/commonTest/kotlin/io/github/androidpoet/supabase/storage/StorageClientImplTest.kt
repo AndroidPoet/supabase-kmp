@@ -13,11 +13,15 @@ import io.github.androidpoet.supabase.storage.models.IcebergTableCreateRequest
 import io.github.androidpoet.supabase.storage.models.IcebergTableIdentifier
 import io.github.androidpoet.supabase.storage.models.IcebergTableRegisterRequest
 import io.github.androidpoet.supabase.storage.models.IcebergUpdateNamespacePropertiesRequest
+import io.github.androidpoet.supabase.storage.models.LifecycleRule
+import io.github.androidpoet.supabase.storage.models.ObjectVersion
 import io.github.androidpoet.supabase.storage.models.VectorData
 import io.github.androidpoet.supabase.storage.models.VectorDataType
 import io.github.androidpoet.supabase.storage.models.VectorDistanceMetric
 import io.github.androidpoet.supabase.storage.models.VectorMetadataConfiguration
 import io.github.androidpoet.supabase.storage.models.VectorObject
+import io.github.androidpoet.supabase.storage.models.VersionListing
+import io.github.androidpoet.supabase.storage.models.VersioningStatus
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -1235,6 +1239,176 @@ class StorageClientImplTest {
                 client.lastRawRequestUrl,
             )
         }
+
+    // ---- Object versioning, lifecycle and Content-Encoding ----
+
+    @Test
+    fun test_createBucket_withVersioning_sendsVersioningStatus() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.createBucket(id = "docs", name = "docs", versioningStatus = VersioningStatus.ENABLED)
+
+            assertTrue(client.lastPostBody!!.contains("\"versioning_status\":\"ENABLED\""))
+        }
+
+    @Test
+    fun test_bucketVersioning_rejectsTransitionsTheServerRefuses() =
+        runTest {
+            val sut = StorageClientImpl(FakeSupabaseClient())
+
+            assertFailsWith<IllegalArgumentException> {
+                sut.createBucket(id = "d", name = "d", versioningStatus = VersioningStatus.SUSPENDED)
+            }
+            assertFailsWith<IllegalArgumentException> {
+                sut.updateBucket(id = "d", versioningStatus = VersioningStatus.DISABLED)
+            }
+        }
+
+    @Test
+    fun test_upload_withContentEncoding_setsHeader() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.upload(bucket = "b", path = "data.json", data = byteArrayOf(1), contentEncoding = "gzip")
+
+            assertEquals("gzip", client.lastPostRawHeaders["Content-Encoding"])
+        }
+
+    @Test
+    fun test_upload_withoutContentEncoding_omitsHeader() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.upload(bucket = "b", path = "data.json", data = byteArrayOf(1))
+
+            assertTrue("Content-Encoding" !in client.lastPostRawHeaders)
+        }
+
+    @Test
+    fun test_info_withVersionId_addsQueryParameter() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.info(bucket = "b", path = "a.png", versionId = "v 1")
+
+            assertEquals("/storage/v1/object/info/b/a.png?versionId=v%201", client.lastGetEndpoint)
+        }
+
+    @Test
+    fun test_downloadBytes_withDownloadAndVersionId_joinsQueryParameters() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.downloadBytes(bucket = "b", path = "a.png", download = true, versionId = "v1")
+
+            assertEquals("/storage/v1/object/authenticated/b/a.png?download=&versionId=v1", client.lastRawRequestUrl)
+        }
+
+    @Test
+    fun test_list_withVersionListing_sendsCamelCaseOptions() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.list(bucket = "b", noncurrentVersions = VersionListing.INCLUDE, deleteMarkers = VersionListing.ONLY)
+
+            assertTrue(client.lastPostBody!!.contains("\"noncurrentVersions\":\"include\""))
+            assertTrue(client.lastPostBody!!.contains("\"deleteMarkers\":\"only\""))
+        }
+
+    @Test
+    fun test_copy_withSourceVersionId_sendsItInBody() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.copy(bucket = "b", fromPath = "a.png", toPath = "b.png", sourceVersionId = "v1")
+
+            assertTrue(client.lastPostBody!!.contains("\"sourceVersionId\":\"v1\""))
+        }
+
+    @Test
+    fun test_createSignedUrl_withVersionId_sendsItInBody() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.createSignedUrl(bucket = "b", path = "a.png", expiresIn = 60, versionId = "v1")
+
+            assertTrue(client.lastPostBody!!.contains("\"versionId\":\"v1\""))
+        }
+
+    @Test
+    fun test_getPublicUrl_withVersionId_appendsQueryParameter() {
+        val sut = StorageClientImpl(FakeSupabaseClient())
+
+        val url = sut.getPublicUrl(bucket = "b", path = "a.png", versionId = "v1")
+
+        assertEquals("https://example.supabase.co/storage/v1/object/public/b/a.png?versionId=v1", url)
+    }
+
+    @Test
+    fun test_deleteObjectVersions_sendsPathAndVersionPairs() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.deleteObjectVersions(bucket = "b", versions = listOf(ObjectVersion(path = "a.png", versionId = "v1")))
+
+            assertEquals("/storage/v1/object/b", client.lastDeleteEndpoint)
+            assertEquals("""{"prefixes":[{"path":"a.png","versionId":"v1"}]}""", client.lastDeleteBody)
+        }
+
+    @Test
+    fun test_getBucketLifecycle_mapsRules() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            val rules = (sut.getBucketLifecycle("docs") as SupabaseResult.Success).value
+
+            assertEquals("/storage/v1/bucket/docs/lifecycle", client.lastGetEndpoint)
+            assertEquals(listOf(LifecycleRule(noncurrentDays = 30, keepNewestNoncurrentVersions = 2, id = "expire-history")), rules)
+        }
+
+    @Test
+    fun test_updateBucketLifecycle_sendsWireShapeAndReturnsStoredRules() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+            val rule = LifecycleRule(noncurrentDays = 7, enabled = false)
+
+            val stored = sut.updateBucketLifecycle("docs", listOf(rule))
+
+            assertEquals("/storage/v1/bucket/docs/lifecycle", client.lastPostEndpoint)
+            assertEquals(
+                """{"rules":[{"status":"Disabled","noncurrentVersionExpiration":{"noncurrentDays":7}}]}""",
+                client.lastPostBody,
+            )
+            assertEquals(listOf(rule), (stored as SupabaseResult.Success).value)
+        }
+
+    @Test
+    fun test_deleteBucketLifecycle_deletesLifecycle() =
+        runTest {
+            val client = FakeSupabaseClient()
+            val sut = StorageClientImpl(client)
+
+            sut.deleteBucketLifecycle("docs")
+
+            assertEquals("/storage/v1/bucket/docs/lifecycle", client.lastDeleteEndpoint)
+        }
+
+    @Test
+    fun test_lifecycleRule_rejectsNonPositiveDays() {
+        assertFailsWith<IllegalArgumentException> { LifecycleRule(noncurrentDays = 0) }
+    }
 }
 
 private class FakeSupabaseClient : SupabaseClient {
@@ -1251,6 +1425,7 @@ private class FakeSupabaseClient : SupabaseClient {
     var lastPostRawHeaders: Map<String, String> = emptyMap()
     var lastPostRawContentType: String? = null
     var lastDeleteEndpoint: String? = null
+    var lastDeleteBody: String? = null
     var lastPutRawUrl: String? = null
     var lastPutRawHeaders: Map<String, String> = emptyMap()
     var lastPutRawContentType: String? = null
@@ -1281,6 +1456,11 @@ private class FakeSupabaseClient : SupabaseClient {
         lastGetEndpoint = endpoint
         lastGetQueryParams = queryParams
         return when {
+            endpoint.endsWith("/lifecycle") ->
+                SupabaseResult.Success(
+                    """{"rules":[{"id":"expire-history","status":"Enabled",""" +
+                        """"noncurrentVersionExpiration":{"noncurrentDays":30,"newerNoncurrentVersions":2}}]}""",
+                )
             endpoint.contains("/object/info/") && endpoint.contains("missing.png") ->
                 SupabaseResult.Failure(SupabaseError(message = "not found", code = "404"))
             endpoint.contains("/object/info/") && endpoint.contains("meta.png") ->
@@ -1379,7 +1559,9 @@ private class FakeSupabaseClient : SupabaseClient {
     ): SupabaseResult<String> {
         lastPostEndpoint = endpoint
         lastPostBody = body
-        return if (endpoint.startsWith("/storage/v1/bucket/")) {
+        return if (endpoint.endsWith("/lifecycle")) {
+            SupabaseResult.Success(body ?: "{}")
+        } else if (endpoint.startsWith("/storage/v1/bucket/")) {
             SupabaseResult.Success("""{"id":"avatars","name":"avatars","public":true}""")
         } else {
             SupabaseResult.Success("""{}""")
@@ -1398,6 +1580,7 @@ private class FakeSupabaseClient : SupabaseClient {
         headers: Map<String, String>,
     ): SupabaseResult<String> {
         lastDeleteEndpoint = endpoint
+        lastDeleteBody = body
         return when {
             // Object removal: DELETE /object/{bucket} with {"prefixes":[...]} returns the deleted entries.
             endpoint.startsWith("/storage/v1/object/") -> SupabaseResult.Success("""[{"name":"a.png"}]""")

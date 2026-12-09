@@ -10,6 +10,8 @@ import io.github.androidpoet.supabase.auth.models.MfaChallengeResponse
 import io.github.androidpoet.supabase.auth.models.MfaEnrollResponse
 import io.github.androidpoet.supabase.auth.models.MfaFactorType
 import io.github.androidpoet.supabase.auth.models.MfaListFactorsResponse
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodes
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodesStatus
 import io.github.androidpoet.supabase.auth.models.MfaUnenrollResponse
 import io.github.androidpoet.supabase.auth.models.MfaVerifyResponse
 import io.github.androidpoet.supabase.auth.models.MfaWebauthnVerification
@@ -565,6 +567,52 @@ public interface AuthClient {
     public suspend fun mfaListFactors(
         accessToken: String,
     ): SupabaseResult<MfaListFactorsResponse>
+
+    /**
+     * Reports whether the user has recovery codes and how many are left
+     * (`GET /factors/recovery-codes`). Recovery codes are single-use backup codes
+     * that complete an MFA challenge when the user's device is unavailable.
+     *
+     * The Auth server ships recovery codes as an experimental feature: the project
+     * must have it enabled, and the endpoints may still change.
+     */
+    public suspend fun mfaRecoveryCodesStatus(
+        accessToken: String,
+    ): SupabaseResult<MfaRecoveryCodesStatus>
+
+    /**
+     * Creates the user's set of recovery codes (`POST /factors/recovery-codes`).
+     * The plain codes are returned **only here**; show them to the user once and
+     * never store them. Fails if the user already has codes; use
+     * [mfaRegenerateRecoveryCodes] to replace them.
+     */
+    public suspend fun mfaGenerateRecoveryCodes(
+        accessToken: String,
+        friendlyName: String? = null,
+    ): SupabaseResult<MfaRecoveryCodes>
+
+    /**
+     * Replaces the user's recovery codes with a fresh set, invalidating every old
+     * code (`POST /factors/recovery-codes/regenerate`).
+     */
+    public suspend fun mfaRegenerateRecoveryCodes(
+        accessToken: String,
+    ): SupabaseResult<MfaRecoveryCodes>
+
+    /**
+     * Completes MFA with one recovery [code] instead of a TOTP/phone/WebAuthn
+     * challenge (`POST /factors/recovery-codes/verify`). Like [mfaVerify], success
+     * returns a new AAL2 session; the code is used up.
+     */
+    public suspend fun mfaVerifyRecoveryCode(
+        accessToken: String,
+        code: String,
+    ): SupabaseResult<MfaVerifyResponse>
+
+    /** Deletes the user's recovery codes (`DELETE /factors/recovery-codes`). */
+    public suspend fun mfaUnenrollRecoveryCodes(
+        accessToken: String,
+    ): SupabaseResult<MfaUnenrollResponse>
 
     /**
      * Returns the *current* authenticator assurance level of the session, read from the `aal` claim

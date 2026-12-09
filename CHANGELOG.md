@@ -1,5 +1,62 @@
 # Changelog
 
+## 1.1.0 - 2026-12-09
+
+Catches up with the Supabase features that shipped since 1.0.0. Every change is
+additive: the 1.0.0 signatures of changed functions stay in the binary as hidden
+overloads, so code compiled against 1.0.x keeps linking.
+
+### Added
+
+- **`supabase-bom`** — a Bill of Materials that pins every library module to the
+  release version, so consumers import one platform and omit per-module versions.
+- **`supabase-version-catalog`** — a published Gradle version catalog with an
+  accessor for every library, the BOM and the codegen plugin. (#100)
+- **Realtime filters** — `realtimeFilter { }` now accepts several conditions
+  (ANDed), adds `like`, `ilike`, `matches`, `imatches`, `isNull`, `isExactly`,
+  `isDistinctFrom`, text `gt`/`gte`/`lt`/`lte` (timestamps), and `not { }` to negate
+  conditions. Values containing `,`, `(`, `)`, `"` or `\` are quoted for the server.
+- **Realtime column selection** — `onPostgresChange(select = listOf(...))` delivers
+  only the listed columns instead of the full row.
+- **`configurePostgresChanges()`** — hold a channel's join until the server confirms
+  its `postgres_changes` bindings are live, so no change is missed in between.
+- **`RealtimeSubscription.broadcastPersisted()`** — store a broadcast on a private
+  channel so later joiners receive it through broadcast replay.
+- **MFA recovery codes** — `mfaRecoveryCodesStatus`, `mfaGenerateRecoveryCodes`,
+  `mfaRegenerateRecoveryCodes`, `mfaVerifyRecoveryCode`, `mfaUnenrollRecoveryCodes`,
+  and `MfaFactorType.RECOVERY_CODE`. The Auth server still marks this experimental.
+- **Storage object versioning** — `VersioningStatus` on buckets (`createBucket`,
+  `updateBucket`, `Bucket.versioningStatus`); `versionId` on `downloadBytes`, `info`,
+  `createSignedUrl` and `getPublicUrl`; `sourceVersionId` on `copy` and `move`;
+  `noncurrentVersions` / `deleteMarkers` on `list` and `listV2`;
+  `deleteObjectVersions()`; and version fields on `FileObject` / `ObjectListV2Object`.
+- **Bucket lifecycle rules** — `getBucketLifecycle`, `updateBucketLifecycle` and
+  `deleteBucketLifecycle` expire noncurrent object versions after a number of days.
+- **Upload `Content-Encoding`** — `contentEncoding` on `upload`, `update` and
+  `uploadToSignedUrl`, plus `FileObject.contentEncoding`.
+- **Custom provider claims** — `customClaimsAllowlist` on admin custom OIDC/OAuth
+  providers.
+
+### Changed
+
+- `realtimeFilter { }` no longer throws when a second condition is added; the
+  conditions are combined with AND, which the Realtime server now supports.
+
+### Compatibility notes
+
+- New members were added to the `AuthClient`, `StorageClient` and
+  `RealtimeSubscription` interfaces. Code that implements these interfaces itself
+  (test fakes, for example) must add them.
+- Fields were appended to the `Bucket`, `FileObject`, `ObjectListV2Object`,
+  `CustomProvider`, `CustomProviderCreateRequest` and `CustomProviderUpdateRequest`
+  data classes. Source that uses named arguments is unaffected; binaries that call
+  their constructors or `copy` directly must be recompiled.
+
+### Fixed
+
+- E2E: `supabase/config.toml` uses `[local_smtp]` instead of `[inbucket]`, which
+  Supabase CLI v3 rejects, so `supabase start` works again.
+
 ## 1.0.0 - 2026-06-26
 
 > **First stable release.** The public API is now committed and follows semantic

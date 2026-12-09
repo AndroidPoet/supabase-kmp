@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
  * @property updatedAt last-update timestamp, when reported.
  * @property fileSizeLimit per-object size cap in bytes, when set.
  * @property allowedMimeTypes whitelist of accepted content types, when set; null allows any.
+ * @property versioningStatus whether the bucket keeps previous object versions, when reported.
  */
 @Serializable
 public data class Bucket(
@@ -24,6 +25,99 @@ public data class Bucket(
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("file_size_limit") val fileSizeLimit: Long? = null,
     @SerialName("allowed_mime_types") val allowedMimeTypes: List<String>? = null,
+    @SerialName("versioning_status") val versioningStatus: VersioningStatus? = null,
+)
+
+/**
+ * Whether a bucket keeps previous versions of its objects. A bucket starts [DISABLED] or
+ * [ENABLED]; once enabled it can be [SUSPENDED] (stop creating versions, keep the existing
+ * ones) and re-enabled, but never returned to [DISABLED].
+ */
+@Serializable
+public enum class VersioningStatus {
+    DISABLED,
+    ENABLED,
+    SUSPENDED,
+}
+
+/** How a listing treats one kind of versioned entry: leave it out, include it, or list only it. */
+@Serializable
+public enum class VersionListing {
+    @SerialName("exclude")
+    EXCLUDE,
+
+    @SerialName("include")
+    INCLUDE,
+
+    @SerialName("only")
+    ONLY,
+}
+
+/** One exact object version, as targeted by [io.github.androidpoet.supabase.storage.StorageClient.deleteObjectVersions]. */
+@Serializable
+public data class ObjectVersion(
+    val path: String,
+    val versionId: String,
+)
+
+/**
+ * A bucket lifecycle rule. It deletes previous (noncurrent) versions of objects once they have
+ * been noncurrent for [noncurrentDays] days, optionally always keeping the newest
+ * [keepNewestNoncurrentVersions] of them. Rules only act on buckets with versioning enabled.
+ *
+ * @property id an optional name for the rule.
+ * @property enabled whether the rule is active.
+ */
+public class LifecycleRule(
+    public val noncurrentDays: Int,
+    public val keepNewestNoncurrentVersions: Int? = null,
+    public val id: String? = null,
+    public val enabled: Boolean = true,
+) {
+    init {
+        require(noncurrentDays > 0) { "noncurrentDays must be positive" }
+        require(keepNewestNoncurrentVersions == null || keepNewestNoncurrentVersions > 0) {
+            "keepNewestNoncurrentVersions must be positive"
+        }
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is LifecycleRule &&
+            noncurrentDays == other.noncurrentDays &&
+            keepNewestNoncurrentVersions == other.keepNewestNoncurrentVersions &&
+            id == other.id &&
+            enabled == other.enabled
+
+    override fun hashCode(): Int {
+        var result = noncurrentDays
+        result = 31 * result + (keepNewestNoncurrentVersions ?: 0)
+        result = 31 * result + (id?.hashCode() ?: 0)
+        result = 31 * result + enabled.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "LifecycleRule(id=$id, enabled=$enabled, noncurrentDays=$noncurrentDays, " +
+            "keepNewestNoncurrentVersions=$keepNewestNoncurrentVersions)"
+}
+
+/** Wire form of a bucket's lifecycle configuration (`{"rules": [...]}`). */
+@Serializable
+internal data class LifecycleConfigurationDto(
+    val rules: List<LifecycleRuleDto> = emptyList(),
+)
+
+@Serializable
+internal data class LifecycleRuleDto(
+    val id: String? = null,
+    val status: String,
+    val noncurrentVersionExpiration: NoncurrentVersionExpirationDto,
+)
+
+@Serializable
+internal data class NoncurrentVersionExpirationDto(
+    val noncurrentDays: Int,
+    val newerNoncurrentVersions: Int? = null,
 )
 
 /**
@@ -45,6 +139,11 @@ public data class Bucket(
  * @property etag The entity tag the server assigned to the object, when reported.
  * @property lastAccessedAt The last-access timestamp, when reported.
  * @property cacheControl The cache-control directive the server stored, when reported.
+ * @property contentEncoding The `Content-Encoding` the bytes are stored with, when set.
+ * @property version The version id of this entry, in versioned buckets.
+ * @property archivedAt When this version stopped being current, for noncurrent versions.
+ * @property isDeleteMarker Whether this entry is a delete marker rather than a real version.
+ * @property isVersioned Whether the object was written while the bucket had versioning enabled.
  */
 @Serializable
 public data class FileObject(
@@ -59,6 +158,11 @@ public data class FileObject(
     val etag: String? = null,
     @SerialName("last_accessed_at") val lastAccessedAt: String? = null,
     @SerialName("cache_control") val cacheControl: String? = null,
+    @SerialName("content_encoding") val contentEncoding: String? = null,
+    val version: String? = null,
+    @SerialName("archived_at") val archivedAt: String? = null,
+    @SerialName("is_delete_marker") val isDeleteMarker: Boolean? = null,
+    @SerialName("is_versioned") val isVersioned: Boolean? = null,
 )
 
 /** Request body for creating a bucket; see [io.github.androidpoet.supabase.storage.StorageClient.createBucket] for field semantics. */
@@ -69,6 +173,7 @@ internal data class CreateBucketRequest(
     val public: Boolean = false,
     @SerialName("file_size_limit") val fileSizeLimit: Long? = null,
     @SerialName("allowed_mime_types") val allowedMimeTypes: List<String>? = null,
+    @SerialName("versioning_status") val versioningStatus: VersioningStatus? = null,
 )
 
 /** Request body for signing a single object URL: TTL plus optional image transform. */
@@ -78,6 +183,7 @@ internal data class SignedUrlRequest(
     // snake_case `expires_in` left the TTL unset, so signed URLs used the server default.
     @SerialName("expiresIn") val expiresIn: Long,
     @SerialName("transform") val transform: SignedUrlTransformRequest? = null,
+    @SerialName("versionId") val versionId: String? = null,
 )
 
 /**
@@ -149,6 +255,7 @@ internal data class UpdateBucketRequest(
     val public: Boolean? = null,
     @SerialName("file_size_limit") val fileSizeLimit: Long? = null,
     @SerialName("allowed_mime_types") val allowedMimeTypes: List<String>? = null,
+    @SerialName("versioning_status") val versioningStatus: VersioningStatus? = null,
 )
 
 /**
@@ -167,6 +274,7 @@ internal data class MoveRequest(
     val destinationKey: String? = null,
     @SerialName("destinationBucket") val destinationBucketId: String? = null,
     @SerialName("copyMetadata") val copyMetadata: Boolean? = null,
+    @SerialName("sourceVersionId") val sourceVersionId: String? = null,
 )
 
 /** Sort directive in a listing request: the [column] to sort by and the [order] (`asc`/`desc`). */
@@ -184,6 +292,8 @@ internal data class ObjectListRequest(
     val offset: Int,
     @SerialName("sortBy") val sortBy: ObjectSortByRequest? = null,
     val search: String? = null,
+    val noncurrentVersions: VersionListing? = null,
+    val deleteMarkers: VersionListing? = null,
 )
 
 /** Request body for the cursor-paged object listing; see [io.github.androidpoet.supabase.storage.StorageClient.listV2]. */
@@ -194,6 +304,8 @@ internal data class ObjectListV2Request(
     val limit: Int? = null,
     @SerialName("with_delimiter") val withDelimiter: Boolean? = null,
     @SerialName("sortBy") val sortBy: ObjectSortByRequest? = null,
+    val noncurrentVersions: VersionListing? = null,
+    val deleteMarkers: VersionListing? = null,
 )
 
 /**
@@ -206,6 +318,10 @@ internal data class ObjectListV2Request(
  * @property createdAt creation timestamp.
  * @property lastAccessedAt last-access timestamp.
  * @property metadata free-form server metadata, when present.
+ * @property version the version id of this entry, in versioned buckets.
+ * @property archivedAt when this version stopped being current, for noncurrent versions.
+ * @property isDeleteMarker whether this entry is a delete marker rather than a real version.
+ * @property isVersioned whether the object was written while the bucket had versioning enabled.
  */
 @Serializable
 public data class ObjectListV2Object(
@@ -217,6 +333,10 @@ public data class ObjectListV2Object(
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_accessed_at") val lastAccessedAt: String? = null,
     val metadata: JsonObject? = null,
+    val version: String? = null,
+    @SerialName("archived_at") val archivedAt: String? = null,
+    @SerialName("is_delete_marker") val isDeleteMarker: Boolean? = null,
+    @SerialName("is_versioned") val isVersioned: Boolean? = null,
 )
 
 /** A folder (common-prefix) entry in a v2 listing; [key] is the full prefix when reported. */

@@ -563,6 +563,10 @@ public enum class MfaFactorType {
     @SerialName("webauthn")
     WEBAUTHN,
 
+    /** The user's set of single-use recovery codes; see `AuthClient.mfaGenerateRecoveryCodes`. */
+    @SerialName("recovery_code")
+    RECOVERY_CODE,
+
     /** A factor type the server returned that this version does not recognise. */
     @SerialName("unknown")
     UNKNOWN,
@@ -664,6 +668,39 @@ public data class MfaVerifyResponse(
 @Serializable
 public data class MfaUnenrollResponse(
     @SerialName("id") public val id: String,
+)
+
+/** How many of the user's recovery codes exist ([total]) and are still unused ([remaining]). */
+@Serializable
+public data class MfaRecoveryCodesStatus(
+    @SerialName("id") public val id: String,
+    @SerialName("total") public val total: Int,
+    @SerialName("remaining") public val remaining: Int,
+)
+
+/**
+ * A freshly generated set of recovery codes. [codes] holds the plain codes, which
+ * the server never returns again: show them to the user once and do not store them.
+ */
+@Serializable
+public data class MfaRecoveryCodes(
+    @SerialName("id") public val id: String,
+    @SerialName("total") public val total: Int,
+    @SerialName("codes") public val codes: List<String>,
+    @SerialName("friendly_name") public val friendlyName: String? = null,
+) {
+    // Keep the single-use secrets out of logs and crash reports.
+    override fun toString(): String = "MfaRecoveryCodes(id=$id, total=$total, codes=<redacted>, friendlyName=$friendlyName)"
+}
+
+@Serializable
+internal data class MfaRecoveryCodesGenerateRequest(
+    @SerialName("friendly_name") val friendlyName: String,
+)
+
+@Serializable
+internal data class MfaRecoveryCodeVerifyRequest(
+    @SerialName("code") val code: String,
 )
 
 /** Authenticator assurance level of a session: [AAL1] (single factor) or [AAL2] (MFA satisfied). */

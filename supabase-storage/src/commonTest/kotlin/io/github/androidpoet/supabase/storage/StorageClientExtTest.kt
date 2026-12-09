@@ -4,7 +4,9 @@ import io.github.androidpoet.supabase.core.result.SupabaseResult
 import io.github.androidpoet.supabase.storage.models.AnalyticsBucket
 import io.github.androidpoet.supabase.storage.models.Bucket
 import io.github.androidpoet.supabase.storage.models.FileObject
+import io.github.androidpoet.supabase.storage.models.LifecycleRule
 import io.github.androidpoet.supabase.storage.models.ObjectListV2Response
+import io.github.androidpoet.supabase.storage.models.ObjectVersion
 import io.github.androidpoet.supabase.storage.models.VectorBucket
 import io.github.androidpoet.supabase.storage.models.VectorBucketListResponse
 import io.github.androidpoet.supabase.storage.models.VectorData
@@ -17,6 +19,8 @@ import io.github.androidpoet.supabase.storage.models.VectorMatch
 import io.github.androidpoet.supabase.storage.models.VectorMetadataConfiguration
 import io.github.androidpoet.supabase.storage.models.VectorObject
 import io.github.androidpoet.supabase.storage.models.VectorQueryResponse
+import io.github.androidpoet.supabase.storage.models.VersionListing
+import io.github.androidpoet.supabase.storage.models.VersioningStatus
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -415,9 +419,23 @@ private class FakeStorageClient : StorageClient {
 
     override suspend fun getBucket(id: String): SupabaseResult<Bucket> = error("not used")
 
-    override suspend fun createBucket(id: String, name: String, public: Boolean, fileSizeLimit: Long?, allowedMimeTypes: List<String>?): SupabaseResult<Bucket> = error("not used")
+    override suspend fun createBucket(
+        id: String,
+        name: String,
+        public: Boolean,
+        fileSizeLimit: Long?,
+        allowedMimeTypes: List<String>?,
+        versioningStatus: VersioningStatus?,
+    ): SupabaseResult<Bucket> = error("not used")
 
-    override suspend fun updateBucket(id: String, name: String?, public: Boolean?, fileSizeLimit: Long?, allowedMimeTypes: List<String>?): SupabaseResult<Bucket> = error("not used")
+    override suspend fun updateBucket(
+        id: String,
+        name: String?,
+        public: Boolean?,
+        fileSizeLimit: Long?,
+        allowedMimeTypes: List<String>?,
+        versioningStatus: VersioningStatus?,
+    ): SupabaseResult<Bucket> = error("not used")
 
     override suspend fun deleteBucket(id: String): SupabaseResult<Unit> = error("not used")
 
@@ -431,6 +449,7 @@ private class FakeStorageClient : StorageClient {
         upsert: Boolean,
         cacheControl: Int?,
         metadata: JsonObject?,
+        contentEncoding: String?,
     ): SupabaseResult<String> = error("not used")
 
     override fun createResumableUpload(
@@ -453,6 +472,7 @@ private class FakeStorageClient : StorageClient {
         upsert: Boolean,
         cacheControl: Int?,
         metadata: JsonObject?,
+        contentEncoding: String?,
     ): SupabaseResult<String> = error("not used")
 
     override suspend fun download(bucket: String, path: String): SupabaseResult<String> = error("not used")
@@ -468,6 +488,7 @@ private class FakeStorageClient : StorageClient {
         path: String,
         download: Boolean,
         fileName: String?,
+        versionId: String?,
     ): SupabaseResult<ByteArray> = error("not used")
 
     override suspend fun downloadPublicBytes(
@@ -483,6 +504,7 @@ private class FakeStorageClient : StorageClient {
         transform: ImageTransformOptions,
         download: Boolean,
         fileName: String?,
+        versionId: String?,
     ): SupabaseResult<ByteArray> = error("not used")
 
     override suspend fun downloadPublicBytes(
@@ -493,7 +515,7 @@ private class FakeStorageClient : StorageClient {
         fileName: String?,
     ): SupabaseResult<ByteArray> = error("not used")
 
-    override suspend fun info(bucket: String, path: String): SupabaseResult<FileObject> = error("not used")
+    override suspend fun info(bucket: String, path: String, versionId: String?): SupabaseResult<FileObject> = error("not used")
 
     override suspend fun infoPublic(bucket: String, path: String): SupabaseResult<FileObject> = error("not used")
 
@@ -501,7 +523,17 @@ private class FakeStorageClient : StorageClient {
 
     override suspend fun existsPublic(bucket: String, path: String): SupabaseResult<Boolean> = error("not used")
 
-    override suspend fun list(bucket: String, prefix: String, limit: Int, offset: Int, sortBy: String?, sortOrder: SortOrder, search: String?): SupabaseResult<List<FileObject>> = error("not used")
+    override suspend fun list(
+        bucket: String,
+        prefix: String,
+        limit: Int,
+        offset: Int,
+        sortBy: String?,
+        sortOrder: SortOrder,
+        search: String?,
+        noncurrentVersions: VersionListing?,
+        deleteMarkers: VersionListing?,
+    ): SupabaseResult<List<FileObject>> = error("not used")
 
     override suspend fun listV2(
         bucket: String,
@@ -511,18 +543,41 @@ private class FakeStorageClient : StorageClient {
         withDelimiter: Boolean?,
         sortBy: String?,
         sortOrder: SortOrder,
+        noncurrentVersions: VersionListing?,
+        deleteMarkers: VersionListing?,
     ): SupabaseResult<ObjectListV2Response> = error("not used")
 
-    override suspend fun move(bucket: String, fromPath: String, toPath: String, destinationBucket: String?): SupabaseResult<Unit> = error("not used")
+    override suspend fun move(
+        bucket: String,
+        fromPath: String,
+        toPath: String,
+        destinationBucket: String?,
+        sourceVersionId: String?,
+    ): SupabaseResult<Unit> = error("not used")
 
     override suspend fun deleteObject(bucket: String, path: String): SupabaseResult<Unit> = error("not used")
 
-    override suspend fun copy(bucket: String, fromPath: String, toPath: String, destinationBucket: String?, copyMetadata: Boolean?): SupabaseResult<Unit> = error("not used")
+    override suspend fun copy(
+        bucket: String,
+        fromPath: String,
+        toPath: String,
+        destinationBucket: String?,
+        copyMetadata: Boolean?,
+        sourceVersionId: String?,
+    ): SupabaseResult<Unit> = error("not used")
 
     override suspend fun deleteObjects(bucket: String, paths: List<String>): SupabaseResult<List<FileObject>> {
         lastRemovedPaths = paths
         return SupabaseResult.Success(emptyList())
     }
+
+    override suspend fun deleteObjectVersions(bucket: String, versions: List<ObjectVersion>): SupabaseResult<List<FileObject>> = error("not used")
+
+    override suspend fun getBucketLifecycle(id: String): SupabaseResult<List<LifecycleRule>> = error("not used")
+
+    override suspend fun updateBucketLifecycle(id: String, rules: List<LifecycleRule>): SupabaseResult<List<LifecycleRule>> = error("not used")
+
+    override suspend fun deleteBucketLifecycle(id: String): SupabaseResult<Unit> = error("not used")
 
     override suspend fun createSignedUrl(
         bucket: String,
@@ -531,6 +586,7 @@ private class FakeStorageClient : StorageClient {
         download: Boolean,
         fileName: String?,
         transform: ImageTransformOptions?,
+        versionId: String?,
     ): SupabaseResult<String> {
         lastSignedDownload = download
         lastSignedFileName = fileName
@@ -587,6 +643,7 @@ private class FakeStorageClient : StorageClient {
         upsert: Boolean,
         cacheControl: Int?,
         metadata: JsonObject?,
+        contentEncoding: String?,
     ): SupabaseResult<String> = error("not used")
 
     override fun getPublicUrl(bucket: String, path: String, transform: ImageTransformOptions?): String =
@@ -595,7 +652,14 @@ private class FakeStorageClient : StorageClient {
     override fun getAuthenticatedUrl(bucket: String, path: String, transform: ImageTransformOptions?): String =
         "https://example.supabase.co/storage/v1/object/authenticated/$bucket/$path"
 
-    override fun getPublicUrl(bucket: String, path: String, download: Boolean, fileName: String?, transform: ImageTransformOptions?): String {
+    override fun getPublicUrl(
+        bucket: String,
+        path: String,
+        download: Boolean,
+        fileName: String?,
+        transform: ImageTransformOptions?,
+        versionId: String?,
+    ): String {
         val base = "https://example.supabase.co/storage/v1/object/public/$bucket/$path"
         return when {
             !download -> base

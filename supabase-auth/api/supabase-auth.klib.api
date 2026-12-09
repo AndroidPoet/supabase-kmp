@@ -52,6 +52,7 @@ final enum class io.github.androidpoet.supabase.auth.models/MfaFactorStatus : ko
 
 final enum class io.github.androidpoet.supabase.auth.models/MfaFactorType : kotlin/Enum<io.github.androidpoet.supabase.auth.models/MfaFactorType> { // io.github.androidpoet.supabase.auth.models/MfaFactorType|null[0]
     enum entry PHONE // io.github.androidpoet.supabase.auth.models/MfaFactorType.PHONE|null[0]
+    enum entry RECOVERY_CODE // io.github.androidpoet.supabase.auth.models/MfaFactorType.RECOVERY_CODE|null[0]
     enum entry TOTP // io.github.androidpoet.supabase.auth.models/MfaFactorType.TOTP|null[0]
     enum entry UNKNOWN // io.github.androidpoet.supabase.auth.models/MfaFactorType.UNKNOWN|null[0]
     enum entry WEBAUTHN // io.github.androidpoet.supabase.auth.models/MfaFactorType.WEBAUTHN|null[0]
@@ -225,11 +226,16 @@ abstract interface io.github.androidpoet.supabase.auth/AuthClient { // io.github
     abstract suspend fun linkIdentityWithIdToken(kotlin/String, io.github.androidpoet.supabase.auth.models/OAuthProvider, kotlin/String, kotlin/String? = ..., kotlin/String? = ...): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/Session> // io.github.androidpoet.supabase.auth/AuthClient.linkIdentityWithIdToken|linkIdentityWithIdToken(kotlin.String;io.github.androidpoet.supabase.auth.models.OAuthProvider;kotlin.String;kotlin.String?;kotlin.String?){}[0]
     abstract suspend fun mfaChallenge(kotlin/String, kotlin/String, io.github.androidpoet.supabase.auth.models/MessagingChannel? = ...): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaChallengeResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaChallenge|mfaChallenge(kotlin.String;kotlin.String;io.github.androidpoet.supabase.auth.models.MessagingChannel?){}[0]
     abstract suspend fun mfaEnroll(kotlin/String, io.github.androidpoet.supabase.auth.models/MfaFactorType, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaEnrollResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaEnroll|mfaEnroll(kotlin.String;io.github.androidpoet.supabase.auth.models.MfaFactorType;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    abstract suspend fun mfaGenerateRecoveryCodes(kotlin/String, kotlin/String? = ...): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes> // io.github.androidpoet.supabase.auth/AuthClient.mfaGenerateRecoveryCodes|mfaGenerateRecoveryCodes(kotlin.String;kotlin.String?){}[0]
     abstract suspend fun mfaGetAuthenticatorAssuranceLevel(kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/AuthenticatorAssuranceLevel> // io.github.androidpoet.supabase.auth/AuthClient.mfaGetAuthenticatorAssuranceLevel|mfaGetAuthenticatorAssuranceLevel(kotlin.String){}[0]
     abstract suspend fun mfaGetAuthenticatorAssuranceLevels(kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/AuthenticatorAssuranceLevels> // io.github.androidpoet.supabase.auth/AuthClient.mfaGetAuthenticatorAssuranceLevels|mfaGetAuthenticatorAssuranceLevels(kotlin.String){}[0]
     abstract suspend fun mfaListFactors(kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaListFactorsResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaListFactors|mfaListFactors(kotlin.String){}[0]
+    abstract suspend fun mfaRecoveryCodesStatus(kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus> // io.github.androidpoet.supabase.auth/AuthClient.mfaRecoveryCodesStatus|mfaRecoveryCodesStatus(kotlin.String){}[0]
+    abstract suspend fun mfaRegenerateRecoveryCodes(kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes> // io.github.androidpoet.supabase.auth/AuthClient.mfaRegenerateRecoveryCodes|mfaRegenerateRecoveryCodes(kotlin.String){}[0]
     abstract suspend fun mfaUnenroll(kotlin/String, kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaUnenrollResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaUnenroll|mfaUnenroll(kotlin.String;kotlin.String){}[0]
+    abstract suspend fun mfaUnenrollRecoveryCodes(kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaUnenrollResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaUnenrollRecoveryCodes|mfaUnenrollRecoveryCodes(kotlin.String){}[0]
     abstract suspend fun mfaVerify(kotlin/String, kotlin/String, kotlin/String, kotlin/String, io.github.androidpoet.supabase.auth.models/MfaWebauthnVerification? = ...): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaVerifyResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaVerify|mfaVerify(kotlin.String;kotlin.String;kotlin.String;kotlin.String;io.github.androidpoet.supabase.auth.models.MfaWebauthnVerification?){}[0]
+    abstract suspend fun mfaVerifyRecoveryCode(kotlin/String, kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/MfaVerifyResponse> // io.github.androidpoet.supabase.auth/AuthClient.mfaVerifyRecoveryCode|mfaVerifyRecoveryCode(kotlin.String;kotlin.String){}[0]
     abstract suspend fun oauthApproveAuthorization(kotlin/String, kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/OAuthRedirect> // io.github.androidpoet.supabase.auth/AuthClient.oauthApproveAuthorization|oauthApproveAuthorization(kotlin.String;kotlin.String){}[0]
     abstract suspend fun oauthDenyAuthorization(kotlin/String, kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/OAuthRedirect> // io.github.androidpoet.supabase.auth/AuthClient.oauthDenyAuthorization|oauthDenyAuthorization(kotlin.String;kotlin.String){}[0]
     abstract suspend fun oauthGetAuthorizationDetails(kotlin/String, kotlin/String): io.github.androidpoet.supabase.core.result/SupabaseResult<io.github.androidpoet.supabase.auth.models/OAuthAuthorizationDetails> // io.github.androidpoet.supabase.auth/AuthClient.oauthGetAuthorizationDetails|oauthGetAuthorizationDetails(kotlin.String;kotlin.String){}[0]
@@ -792,6 +798,75 @@ final class io.github.androidpoet.supabase.auth.models/MfaListFactorsResponse { 
         final val $childSerializers // io.github.androidpoet.supabase.auth.models/MfaListFactorsResponse.Companion.$childSerializers|{}$childSerializers[0]
 
         final fun serializer(): kotlinx.serialization/KSerializer<io.github.androidpoet.supabase.auth.models/MfaListFactorsResponse> // io.github.androidpoet.supabase.auth.models/MfaListFactorsResponse.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes { // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes|null[0]
+    constructor <init>(kotlin/String, kotlin/Int, kotlin.collections/List<kotlin/String>, kotlin/String? = ...) // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.<init>|<init>(kotlin.String;kotlin.Int;kotlin.collections.List<kotlin.String>;kotlin.String?){}[0]
+
+    final val codes // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.codes|{}codes[0]
+        final fun <get-codes>(): kotlin.collections/List<kotlin/String> // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.codes.<get-codes>|<get-codes>(){}[0]
+    final val friendlyName // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.friendlyName|{}friendlyName[0]
+        final fun <get-friendlyName>(): kotlin/String? // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.friendlyName.<get-friendlyName>|<get-friendlyName>(){}[0]
+    final val id // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.id|{}id[0]
+        final fun <get-id>(): kotlin/String // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.id.<get-id>|<get-id>(){}[0]
+    final val total // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.total|{}total[0]
+        final fun <get-total>(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.total.<get-total>|<get-total>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<kotlin/String> // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ...): io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.copy|copy(kotlin.String;kotlin.Int;kotlin.collections.List<kotlin.String>;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes> { // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.$serializer|null[0]
+        final val descriptor // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes) // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.github.androidpoet.supabase.auth.models.MfaRecoveryCodes){}[0]
+    }
+
+    final object Companion { // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.Companion|null[0]
+        final val $childSerializers // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes> // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodes.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus { // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus|null[0]
+    constructor <init>(kotlin/String, kotlin/Int, kotlin/Int) // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.<init>|<init>(kotlin.String;kotlin.Int;kotlin.Int){}[0]
+
+    final val id // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.id|{}id[0]
+        final fun <get-id>(): kotlin/String // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.id.<get-id>|<get-id>(){}[0]
+    final val remaining // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.remaining|{}remaining[0]
+        final fun <get-remaining>(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.remaining.<get-remaining>|<get-remaining>(){}[0]
+    final val total // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.total|{}total[0]
+        final fun <get-total>(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.total.<get-total>|<get-total>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Int = ..., kotlin/Int = ...): io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.copy|copy(kotlin.String;kotlin.Int;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus> { // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.$serializer|null[0]
+        final val descriptor // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus) // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.github.androidpoet.supabase.auth.models.MfaRecoveryCodesStatus){}[0]
+    }
+
+    final object Companion { // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus> // io.github.androidpoet.supabase.auth.models/MfaRecoveryCodesStatus.Companion.serializer|serializer(){}[0]
     }
 }
 

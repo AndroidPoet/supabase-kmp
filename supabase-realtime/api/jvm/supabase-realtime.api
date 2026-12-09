@@ -60,13 +60,19 @@ public final class io/github/androidpoet/supabase/realtime/RealtimeChannelBuilde
 	public static synthetic fun configureBroadcast$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;ZZILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public final fun configureBroadcastReplay (JLjava/lang/Integer;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public static synthetic fun configureBroadcastReplay$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;JLjava/lang/Integer;ILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public final fun configurePostgresChanges (ZJ)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public static synthetic fun configurePostgresChanges$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;ZJILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public final fun configurePresence (Ljava/lang/String;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public static synthetic fun configurePresence$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;Ljava/lang/String;ILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public final fun configurePrivate (Z)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public static synthetic fun configurePrivate$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;ZILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public final fun onBroadcast (Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
-	public final fun onPostgresChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Lkotlin/jvm/functions/Function2;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
-	public final fun onPostgresChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Lkotlin/jvm/functions/Function3;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public final fun onPostgresChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Ljava/util/List;Lkotlin/jvm/functions/Function2;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public final fun onPostgresChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Ljava/util/List;Lkotlin/jvm/functions/Function3;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public final synthetic fun onPostgresChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Lkotlin/jvm/functions/Function2;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public final synthetic fun onPostgresChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Lkotlin/jvm/functions/Function3;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public static synthetic fun onPostgresChange$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Ljava/util/List;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
+	public static synthetic fun onPostgresChange$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Ljava/util/List;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public static synthetic fun onPostgresChange$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public static synthetic fun onPostgresChange$default (Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/androidpoet/supabase/realtime/models/PostgresChangeEvent;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
 	public final fun onPresence (Lkotlin/jvm/functions/Function2;)Lio/github/androidpoet/supabase/realtime/RealtimeChannelBuilder;
@@ -418,13 +424,26 @@ public final class io/github/androidpoet/supabase/realtime/RealtimeFilter {
 	public final fun eq (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun eq (Ljava/lang/String;Z)V
 	public final fun gt (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun gt (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun gte (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun gte (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun ilike (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun imatches (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun isDistinctFrom (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun isDistinctFrom (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun isExactly (Ljava/lang/String;Z)V
 	public final fun isIn (Ljava/lang/String;Ljava/util/List;)V
+	public final fun isNull (Ljava/lang/String;)V
+	public final fun like (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun lt (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun lt (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun lte (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun lte (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun matches (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun neq (Ljava/lang/String;Ljava/lang/Number;)V
 	public final fun neq (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun neq (Ljava/lang/String;Z)V
+	public final fun not (Lkotlin/jvm/functions/Function1;)V
 }
 
 public abstract interface annotation class io/github/androidpoet/supabase/realtime/RealtimeFilterDsl : java/lang/annotation/Annotation {
@@ -438,6 +457,8 @@ public abstract interface class io/github/androidpoet/supabase/realtime/Realtime
 	public abstract fun asFlow ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun broadcast (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun broadcastBinary (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun broadcastPersisted (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/lang/Long;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun broadcastPersisted$default (Lio/github/androidpoet/supabase/realtime/RealtimeSubscription;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/lang/Long;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun broadcastWithAck (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun broadcastWithAck$default (Lio/github/androidpoet/supabase/realtime/RealtimeSubscription;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun getChannelName ()Ljava/lang/String;
@@ -451,6 +472,7 @@ public abstract interface class io/github/androidpoet/supabase/realtime/Realtime
 }
 
 public final class io/github/androidpoet/supabase/realtime/RealtimeSubscription$DefaultImpls {
+	public static synthetic fun broadcastPersisted$default (Lio/github/androidpoet/supabase/realtime/RealtimeSubscription;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/lang/Long;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun broadcastWithAck$default (Lio/github/androidpoet/supabase/realtime/RealtimeSubscription;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun send$default (Lio/github/androidpoet/supabase/realtime/RealtimeSubscription;Lio/github/androidpoet/supabase/realtime/RealtimeSubscription$SendType;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }

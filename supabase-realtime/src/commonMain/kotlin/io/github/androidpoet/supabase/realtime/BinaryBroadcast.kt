@@ -25,23 +25,27 @@ internal class DecodedBinaryBroadcast(
  * [kind=4][topic_len][event_len][meta_len][encoding]
  * [topic][event][meta][payload]
  * ```
- * `encoding` is `0` for raw binary payloads (what we send) and `1` for JSON; we
- * surface the payload remainder verbatim regardless. Each length field is a single
+ * `encoding` is `0` for raw binary payloads and `1` for JSON (used for persisted
+ * broadcasts, whose `{"persist":…}` instruction travels in `meta`, never in the
+ * user payload); inbound we surface the payload remainder verbatim regardless. Each length field is a single
  * unsigned byte, so every header string is capped at 255 bytes.
  */
 internal object BinaryBroadcastCodec {
     private const val KIND_USER_BROADCAST_PUSH: Byte = 3 // client → server
     private const val KIND_USER_BROADCAST: Byte = 4 // server → client
     private const val ENCODING_BINARY: Byte = 0
+    private const val ENCODING_JSON: Byte = 1
 
     private const val PUSH_HEADER_SIZE = 7
     private const val BROADCAST_HEADER_SIZE = 5
     private const val MAX_FIELD = 255
 
     /**
-     * Encodes a kind-3 binary broadcast push. Metadata is empty (matching the
-     * reference clients); the payload is sent raw (encoding `0`). The wire `event`
-     * is the user's event name — there is no `{type:"broadcast"}` JSON envelope.
+     * Encodes a kind-3 binary broadcast push. The wire `event` is the user's event
+     * name — there is no `{type:"broadcast"}` JSON envelope. With the defaults the
+     * payload is raw bytes (encoding `0`) and metadata is empty, matching the
+     * reference clients; pass [jsonPayload] when [payload] is UTF-8 JSON and
+     * [metadata] (a JSON object string) for server instructions such as `persist`.
      */
     fun encodePush(
         joinRef: String?,
@@ -49,16 +53,20 @@ internal object BinaryBroadcastCodec {
         topic: String,
         event: String,
         payload: ByteArray,
+        metadata: String = "",
+        jsonPayload: Boolean = false,
     ): ByteArray {
         val joinRefBytes = (joinRef ?: "").encodeToByteArray()
         val refBytes = (ref ?: "").encodeToByteArray()
         val topicBytes = topic.encodeToByteArray()
         val eventBytes = event.encodeToByteArray()
+        val metadataBytes = metadata.encodeToByteArray()
         require(
             joinRefBytes.size <= MAX_FIELD &&
                 refBytes.size <= MAX_FIELD &&
                 topicBytes.size <= MAX_FIELD &&
-                eventBytes.size <= MAX_FIELD,
+                eventBytes.size <= MAX_FIELD &&
+                metadataBytes.size <= MAX_FIELD,
         ) { "Binary broadcast header fields must not exceed $MAX_FIELD bytes each" }
 
         val header = ByteArray(PUSH_HEADER_SIZE)
@@ -67,9 +75,9 @@ internal object BinaryBroadcastCodec {
         header[2] = refBytes.size.toByte()
         header[3] = topicBytes.size.toByte()
         header[4] = eventBytes.size.toByte()
-        header[5] = 0 // metadata size (none)
-        header[6] = ENCODING_BINARY
-        return header + joinRefBytes + refBytes + topicBytes + eventBytes + payload
+        header[5] = metadataBytes.size.toByte()
+        header[6] = if (jsonPayload) ENCODING_JSON else ENCODING_BINARY
+        return header + joinRefBytes + refBytes + topicBytes + eventBytes + metadataBytes + payload
     }
 
     /**

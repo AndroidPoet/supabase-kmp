@@ -75,4 +75,23 @@ class BinaryBroadcastCodecTest {
         // Declares a 10-byte topic but supplies none.
         assertNull(BinaryBroadcastCodec.decode(byteArrayOf(4, 10, 0, 0, 0)), "truncated for declared lengths")
     }
+
+    @Test
+    fun encodePush_withMetadataAndJson_matchesReferenceBytes() {
+        // Byte-for-byte the frame realtime-js's serializer test expects for
+        // send({ type: 'broadcast', event: 'user-event', persist: true, payload: { a: 'b' } }).
+        val out =
+            BinaryBroadcastCodec.encodePush(
+                joinRef = "10",
+                ref = "1",
+                topic = "top",
+                event = "user-event",
+                payload = "{\"a\":\"b\"}".encodeToByteArray(),
+                metadata = "{\"persist\":true}",
+                jsonPayload = true,
+            )
+
+        val expected = "\u0003\u0002\u0001\u0003\u000a\u0010\u0001101topuser-event{\"persist\":true}{\"a\":\"b\"}"
+        assertEquals(expected, out.decodeToString())
+    }
 }

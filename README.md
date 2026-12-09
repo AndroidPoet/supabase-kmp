@@ -44,7 +44,7 @@ Add the modules you need to your version catalog:
 
 ```toml
 [versions]
-supabase-kmp = "1.0.0"
+supabase-kmp = "1.1.0"
 
 [libraries]
 supabase-client = { module = "io.github.androidpoet:supabase-client", version.ref = "supabase-kmp" }
@@ -77,6 +77,42 @@ kotlin {
     }
 }
 ```
+
+### BOM and published version catalog
+
+Both ship with every release from 1.1.0 on, so you can declare the version once.
+
+**BOM** — import `supabase-bom` and drop the version from each module:
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("io.github.androidpoet:supabase-bom:1.1.0"))
+            implementation("io.github.androidpoet:supabase-auth")
+            implementation("io.github.androidpoet:supabase-database")
+        }
+    }
+}
+```
+
+**Version catalog** — import `supabase-version-catalog` in `settings.gradle.kts`
+instead of copying the coordinates above:
+
+```kotlin
+dependencyResolutionManagement {
+    versionCatalogs {
+        create("supabase") {
+            from("io.github.androidpoet:supabase-version-catalog:1.1.0")
+        }
+    }
+}
+```
+
+Each library is then an accessor named after its module without the `supabase-`
+prefix: `supabase.client`, `supabase.auth`, `supabase.auth.google`,
+`supabase.sync.core`. The catalog also carries the BOM (`supabase.bom`) and the
+codegen Gradle plugin (`alias(supabase.plugins.codegen)`).
 
 > Only depend on what you use — each module is published independently. Optional add-ons: `supabase-auth-google`, `supabase-auth-apple`, `supabase-auth-passkey` (native sign-in), `supabase-auth-admin` (service-role; server-side only) and `supabase-e2ee` (client-side end-to-end encryption).
 
