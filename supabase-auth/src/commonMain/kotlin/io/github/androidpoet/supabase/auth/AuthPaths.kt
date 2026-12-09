@@ -35,6 +35,7 @@ internal object AuthPaths {
     const val OAUTH_AUTHORIZATIONS: String = BASE + "/oauth/authorizations"
 
     const val FACTORS: String = BASE + "/factors"
+    const val RECOVERY_CODES: String = FACTORS + "/recovery-codes"
 
     const val PASSKEYS: String = BASE + "/passkeys"
     const val PASSKEYS_AUTH_OPTIONS: String = PASSKEYS + "/authentication/options"
