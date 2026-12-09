@@ -48,7 +48,7 @@ class PostgresChangesConformanceTest {
                     .onPostgresChange(table = "users", select = listOf("id", "first_name")) { _: JsonObject -> }
                     .subscribe()
 
-            val binding = realtime.joinConfig(subscription as ChannelSubscriptionImpl)["postgres_changes"]!!.jsonArray.single()
+            val binding = (subscription as ChannelSubscriptionImpl).joinConfig()["postgres_changes"]!!.jsonArray.single()
 
             assertEquals(JsonArray(listOf(JsonPrimitive("id"), JsonPrimitive("first_name"))), binding.jsonObject["select"])
         }
@@ -59,7 +59,7 @@ class PostgresChangesConformanceTest {
             val realtime = realtime()
             val subscription = realtime.channel("plain").onPostgresChange(table = "t") { _: JsonObject -> }.subscribe()
 
-            val config = realtime.joinConfig(subscription as ChannelSubscriptionImpl)
+            val config = (subscription as ChannelSubscriptionImpl).joinConfig()
 
             assertFalse("postgres_changes_options" in config)
             assertFalse("select" in config["postgres_changes"]!!.jsonArray.single().jsonObject)
@@ -76,7 +76,7 @@ class PostgresChangesConformanceTest {
                     .configurePostgresChanges(timeoutMs = 20_000)
                     .subscribe() as ChannelSubscriptionImpl
 
-            val options = realtime.joinConfig(subscription)["postgres_changes_options"]
+            val options = subscription.joinConfig()["postgres_changes_options"]
 
             assertEquals(
                 buildJsonObject {
@@ -85,7 +85,7 @@ class PostgresChangesConformanceTest {
                 },
                 options,
             )
-            assertEquals(30_000L, realtime.joinTimeoutMs(subscription))
+            assertEquals(30_000L, subscription.joinTimeoutMs(RealtimeConfig().connectionTimeoutMs))
         }
 
     @Test
@@ -94,8 +94,8 @@ class PostgresChangesConformanceTest {
             val realtime = realtime()
             val subscription = realtime.channel("broadcast-only").configurePostgresChanges().subscribe() as ChannelSubscriptionImpl
 
-            assertFalse("postgres_changes_options" in realtime.joinConfig(subscription))
-            assertEquals(RealtimeConfig().connectionTimeoutMs, realtime.joinTimeoutMs(subscription))
+            assertFalse("postgres_changes_options" in subscription.joinConfig())
+            assertEquals(RealtimeConfig().connectionTimeoutMs, subscription.joinTimeoutMs(RealtimeConfig().connectionTimeoutMs))
         }
 
     @Test

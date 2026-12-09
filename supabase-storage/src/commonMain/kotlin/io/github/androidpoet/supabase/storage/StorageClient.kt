@@ -303,7 +303,8 @@ public interface StorageClient {
      * @param public when true, objects are readable via the public endpoint without a token.
      * @param fileSizeLimit optional per-object size cap in bytes; null leaves it unset.
      * @param allowedMimeTypes optional whitelist of accepted content types; null allows any.
-     * @param versioningStatus turns object versioning on for the bucket; see [VersioningStatus]. A new bucket can only start [VersioningStatus.DISABLED] or [VersioningStatus.ENABLED].
+     * @param versioningStatus turns object versioning on for the bucket; see [VersioningStatus].
+     *   A new bucket can only start [VersioningStatus.DISABLED] or [VersioningStatus.ENABLED].
      */
     public suspend fun createBucket(
         id: String,
@@ -342,7 +343,8 @@ public interface StorageClient {
      * `x-metadata` request header so the server stores it as the object's user
      * metadata.
      *
-     * @param contentEncoding sets the `Content-Encoding` the bytes are stored with (e.g. `gzip` for data you compressed yourself), so it is served back with that header.
+     * @param contentEncoding the `Content-Encoding` the bytes are stored and served with, e.g. `gzip`
+     *   for data you compressed yourself.
      */
     public suspend fun upload(
         bucket: String,
@@ -390,7 +392,8 @@ public interface StorageClient {
      * `x-metadata` request header so the server stores it as the object's user
      * metadata.
      *
-     * @param contentEncoding sets the `Content-Encoding` the bytes are stored with (e.g. `gzip` for data you compressed yourself), so it is served back with that header.
+     * @param contentEncoding the `Content-Encoding` the bytes are stored and served with, e.g. `gzip`
+     *   for data you compressed yourself.
      */
     public suspend fun update(
         bucket: String,
@@ -723,7 +726,8 @@ public interface StorageClient {
      * `x-metadata` request header so the server stores it as the object's user
      * metadata.
      *
-     * @param contentEncoding sets the `Content-Encoding` the bytes are stored with (e.g. `gzip` for data you compressed yourself), so it is served back with that header.
+     * @param contentEncoding the `Content-Encoding` the bytes are stored and served with, e.g. `gzip`
+     *   for data you compressed yourself.
      */
     public suspend fun uploadToSignedUrl(
         bucket: String,

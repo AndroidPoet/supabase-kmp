@@ -419,9 +419,23 @@ private class FakeStorageClient : StorageClient {
 
     override suspend fun getBucket(id: String): SupabaseResult<Bucket> = error("not used")
 
-    override suspend fun createBucket(id: String, name: String, public: Boolean, fileSizeLimit: Long?, allowedMimeTypes: List<String>?, versioningStatus: VersioningStatus?): SupabaseResult<Bucket> = error("not used")
+    override suspend fun createBucket(
+        id: String,
+        name: String,
+        public: Boolean,
+        fileSizeLimit: Long?,
+        allowedMimeTypes: List<String>?,
+        versioningStatus: VersioningStatus?,
+    ): SupabaseResult<Bucket> = error("not used")
 
-    override suspend fun updateBucket(id: String, name: String?, public: Boolean?, fileSizeLimit: Long?, allowedMimeTypes: List<String>?, versioningStatus: VersioningStatus?): SupabaseResult<Bucket> = error("not used")
+    override suspend fun updateBucket(
+        id: String,
+        name: String?,
+        public: Boolean?,
+        fileSizeLimit: Long?,
+        allowedMimeTypes: List<String>?,
+        versioningStatus: VersioningStatus?,
+    ): SupabaseResult<Bucket> = error("not used")
 
     override suspend fun deleteBucket(id: String): SupabaseResult<Unit> = error("not used")
 
@@ -509,7 +523,17 @@ private class FakeStorageClient : StorageClient {
 
     override suspend fun existsPublic(bucket: String, path: String): SupabaseResult<Boolean> = error("not used")
 
-    override suspend fun list(bucket: String, prefix: String, limit: Int, offset: Int, sortBy: String?, sortOrder: SortOrder, search: String?, noncurrentVersions: VersionListing?, deleteMarkers: VersionListing?): SupabaseResult<List<FileObject>> = error("not used")
+    override suspend fun list(
+        bucket: String,
+        prefix: String,
+        limit: Int,
+        offset: Int,
+        sortBy: String?,
+        sortOrder: SortOrder,
+        search: String?,
+        noncurrentVersions: VersionListing?,
+        deleteMarkers: VersionListing?,
+    ): SupabaseResult<List<FileObject>> = error("not used")
 
     override suspend fun listV2(
         bucket: String,
@@ -523,11 +547,24 @@ private class FakeStorageClient : StorageClient {
         deleteMarkers: VersionListing?,
     ): SupabaseResult<ObjectListV2Response> = error("not used")
 
-    override suspend fun move(bucket: String, fromPath: String, toPath: String, destinationBucket: String?, sourceVersionId: String?): SupabaseResult<Unit> = error("not used")
+    override suspend fun move(
+        bucket: String,
+        fromPath: String,
+        toPath: String,
+        destinationBucket: String?,
+        sourceVersionId: String?,
+    ): SupabaseResult<Unit> = error("not used")
 
     override suspend fun deleteObject(bucket: String, path: String): SupabaseResult<Unit> = error("not used")
 
-    override suspend fun copy(bucket: String, fromPath: String, toPath: String, destinationBucket: String?, copyMetadata: Boolean?, sourceVersionId: String?): SupabaseResult<Unit> = error("not used")
+    override suspend fun copy(
+        bucket: String,
+        fromPath: String,
+        toPath: String,
+        destinationBucket: String?,
+        copyMetadata: Boolean?,
+        sourceVersionId: String?,
+    ): SupabaseResult<Unit> = error("not used")
 
     override suspend fun deleteObjects(bucket: String, paths: List<String>): SupabaseResult<List<FileObject>> {
         lastRemovedPaths = paths

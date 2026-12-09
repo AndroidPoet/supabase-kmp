@@ -727,7 +727,7 @@ internal class RealtimeClientImpl(
         val topic = subscription.topic
         val joinPayload =
             buildJsonObject {
-                put("config", joinConfig(subscription))
+                put("config", subscription.joinConfig())
                 put("access_token", JsonPrimitive(currentAccessToken()))
             }
         val joinRef = nextRef()
@@ -743,7 +743,7 @@ internal class RealtimeClientImpl(
         )
         // phx_join is fire-and-forget; without a watchdog a missing phx_reply
         // leaves the subscription stuck in SUBSCRIBING forever. Fail it on timeout.
-        val joinTimeoutMs = joinTimeoutMs(subscription)
+        val joinTimeoutMs = subscription.joinTimeoutMs(config.connectionTimeoutMs)
         scope?.launch {
             val resolved =
                 withTimeoutOrNull(joinTimeoutMs) {
@@ -751,77 +751,6 @@ internal class RealtimeClientImpl(
                 }
             if (resolved == null) subscription.markJoinTimedOut()
         }
-    }
-
-    // The `config` object of a channel's phx_join: broadcast/presence options, the
-    // postgres_changes bindings and, when requested, the wait-for-confirmation options.
-    internal fun joinConfig(subscription: ChannelSubscriptionImpl): JsonObject {
-        val postgresCallbacks = subscription.postgresCallbacks
-        val receiveOwnBroadcasts = subscription.receiveOwnBroadcasts
-        val acknowledgeBroadcasts = subscription.acknowledgeBroadcasts
-        val presenceKey = subscription.presenceKey
-        val privateChannel = subscription.privateChannel
-        val replaySinceMs = subscription.replaySinceMs
-        val replayLimit = subscription.replayLimit
-        // Waiting only means something when there are bindings to confirm.
-        val waitTimeoutMs = subscription.postgresWaitTimeoutMs?.takeIf { postgresCallbacks.isNotEmpty() }
-        val postgresConfigs =
-            postgresCallbacks.map { config ->
-                buildJsonObject {
-                    put("event", config.event.toWireValue())
-                    put("schema", config.schema)
-                    config.table?.let { put("table", it) }
-                    config.filter?.let { put("filter", it) }
-                    config.select?.let { columns -> put("select", JsonArray(columns.map { JsonPrimitive(it) })) }
-                }
-            }
-        return buildJsonObject {
-            put(
-                "broadcast",
-                buildJsonObject {
-                    put("self", JsonPrimitive(receiveOwnBroadcasts))
-                    put("ack", JsonPrimitive(acknowledgeBroadcasts))
-                    if (replaySinceMs != null) {
-                        put(
-                            "replay",
-                            buildJsonObject {
-                                put("since", JsonPrimitive(replaySinceMs))
-                                replayLimit?.let { put("limit", JsonPrimitive(it)) }
-                            },
-                        )
-                    }
-                },
-            )
-            put(
-                "presence",
-                buildJsonObject {
-                    put("enabled", JsonPrimitive(presenceKey.isNotEmpty() || subscription.hasPresenceTracking))
-                    put("key", JsonPrimitive(presenceKey))
-                },
-            )
-            if (postgresConfigs.isNotEmpty()) {
-                put("postgres_changes", kotlinx.serialization.json.JsonArray(postgresConfigs))
-            }
-            waitTimeoutMs?.let { timeout ->
-                put(
-                    "postgres_changes_options",
-                    buildJsonObject {
-                        put("wait", JsonPrimitive(true))
-                        put("timeout", JsonPrimitive(timeout))
-                    },
-                )
-            }
-            put("private", JsonPrimitive(privateChannel))
-        }
-    }
-
-    // How long the join watchdog waits for the phx_reply. A waiting join is held by
-    // the server for up to its wait timeout, so the watchdog must outlast that (plus
-    // a grace) to see the server's own error instead of reporting a bare timeout.
-    internal fun joinTimeoutMs(subscription: ChannelSubscriptionImpl): Long {
-        val waitTimeoutMs = subscription.postgresWaitTimeoutMs?.takeIf { subscription.postgresCallbacks.isNotEmpty() }
-        return waitTimeoutMs?.let { maxOf(config.connectionTimeoutMs, it + POSTGRES_WAIT_ERROR_GRACE_MS) }
-            ?: config.connectionTimeoutMs
     }
 
     private fun calculateBackoffDelay(attempt: Int): Long {

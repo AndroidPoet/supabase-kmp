@@ -10,6 +10,8 @@ import io.github.androidpoet.supabase.auth.models.MfaChallengeResponse
 import io.github.androidpoet.supabase.auth.models.MfaEnrollResponse
 import io.github.androidpoet.supabase.auth.models.MfaFactorType
 import io.github.androidpoet.supabase.auth.models.MfaListFactorsResponse
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodes
+import io.github.androidpoet.supabase.auth.models.MfaRecoveryCodesStatus
 import io.github.androidpoet.supabase.auth.models.MfaUnenrollResponse
 import io.github.androidpoet.supabase.auth.models.MfaVerifyResponse
 import io.github.androidpoet.supabase.auth.models.OAuthAuthorizationDetails
@@ -1305,6 +1307,25 @@ private class FakeAuthClient : AuthClient {
         SupabaseResult.Failure(SupabaseError("not used"))
 
     override suspend fun mfaListFactors(accessToken: String): SupabaseResult<MfaListFactorsResponse> =
+        SupabaseResult.Failure(SupabaseError("not used"))
+
+    override suspend fun mfaRecoveryCodesStatus(accessToken: String): SupabaseResult<MfaRecoveryCodesStatus> =
+        SupabaseResult.Failure(SupabaseError("not used"))
+
+    override suspend fun mfaGenerateRecoveryCodes(
+        accessToken: String,
+        friendlyName: String?,
+    ): SupabaseResult<MfaRecoveryCodes> = SupabaseResult.Failure(SupabaseError("not used"))
+
+    override suspend fun mfaRegenerateRecoveryCodes(accessToken: String): SupabaseResult<MfaRecoveryCodes> =
+        SupabaseResult.Failure(SupabaseError("not used"))
+
+    override suspend fun mfaVerifyRecoveryCode(
+        accessToken: String,
+        code: String,
+    ): SupabaseResult<MfaVerifyResponse> = SupabaseResult.Failure(SupabaseError("not used"))
+
+    override suspend fun mfaUnenrollRecoveryCodes(accessToken: String): SupabaseResult<MfaUnenrollResponse> =
         SupabaseResult.Failure(SupabaseError("not used"))
 
     override suspend fun mfaGetAuthenticatorAssuranceLevel(accessToken: String): SupabaseResult<AuthenticatorAssuranceLevel> =

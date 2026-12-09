@@ -1456,7 +1456,11 @@ private class FakeSupabaseClient : SupabaseClient {
         lastGetEndpoint = endpoint
         lastGetQueryParams = queryParams
         return when {
-            endpoint.endsWith("/lifecycle") -> SupabaseResult.Success("""{"rules":[{"id":"expire-history","status":"Enabled","noncurrentVersionExpiration":{"noncurrentDays":30,"newerNoncurrentVersions":2}}]}""")
+            endpoint.endsWith("/lifecycle") ->
+                SupabaseResult.Success(
+                    """{"rules":[{"id":"expire-history","status":"Enabled",""" +
+                        """"noncurrentVersionExpiration":{"noncurrentDays":30,"newerNoncurrentVersions":2}}]}""",
+                )
             endpoint.contains("/object/info/") && endpoint.contains("missing.png") ->
                 SupabaseResult.Failure(SupabaseError(message = "not found", code = "404"))
             endpoint.contains("/object/info/") && endpoint.contains("meta.png") ->

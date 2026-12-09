@@ -998,7 +998,9 @@ class AuthClientImplTest {
 
     @Test
     fun test_mfaRecoveryCodes_toString_redactsCodes() {
-        val codes = io.github.androidpoet.supabase.auth.models.MfaRecoveryCodes(id = "rc", total = 1, codes = listOf("secret-code"))
+        val codes =
+            io.github.androidpoet.supabase.auth.models
+                .MfaRecoveryCodes(id = "rc", total = 1, codes = listOf("secret-code"))
 
         assertTrue("secret-code" !in codes.toString())
     }
