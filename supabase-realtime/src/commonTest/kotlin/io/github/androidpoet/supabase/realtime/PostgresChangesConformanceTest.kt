@@ -8,8 +8,16 @@ import io.github.androidpoet.supabase.core.result.SupabaseResult
 import io.github.androidpoet.supabase.realtime.models.PostgresChangeEvent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 
 @Serializable
 private data class Message(
@@ -21,15 +29,94 @@ private data class Message(
 /**
  * Conformance tests for the `postgres_changes` binding config the SDK puts in the
  * `phx_join` payload. The Realtime protocol expects each binding to carry
- * `event` / `schema` / `table` / `filter`, where the filter is a single
- * `column=operator.value` string limited to the operators eq, neq, gt, gte, lt,
- * lte, in.
+ * `event` / `schema` / `table` / `filter` (plus an optional `select` column list),
+ * where the filter is one or more comma-joined `column=operator.value` conditions.
  *
  * Reference: https://supabase.com/docs/guides/realtime/protocol and
  * https://supabase.com/docs/guides/realtime/postgres-changes
  */
 class PostgresChangesConformanceTest {
     private fun realtime() = RealtimeClientImpl(FakeClient(), RealtimeConfig(autoReconnect = false))
+
+    @Test
+    fun test_joinConfig_select_isSentAsColumnArray() =
+        runTest {
+            val realtime = realtime()
+            val subscription =
+                realtime
+                    .channel("users")
+                    .onPostgresChange(table = "users", select = listOf("id", "first_name")) { _: JsonObject -> }
+                    .subscribe()
+
+            val binding = realtime.joinConfig(subscription as ChannelSubscriptionImpl)["postgres_changes"]!!.jsonArray.single()
+
+            assertEquals(JsonArray(listOf(JsonPrimitive("id"), JsonPrimitive("first_name"))), binding.jsonObject["select"])
+        }
+
+    @Test
+    fun test_joinConfig_withoutWait_omitsPostgresChangesOptions() =
+        runTest {
+            val realtime = realtime()
+            val subscription = realtime.channel("plain").onPostgresChange(table = "t") { _: JsonObject -> }.subscribe()
+
+            val config = realtime.joinConfig(subscription as ChannelSubscriptionImpl)
+
+            assertFalse("postgres_changes_options" in config)
+            assertFalse("select" in config["postgres_changes"]!!.jsonArray.single().jsonObject)
+        }
+
+    @Test
+    fun test_joinConfig_wait_sendsOptionsAndExtendsWatchdog() =
+        runTest {
+            val realtime = realtime()
+            val subscription =
+                realtime
+                    .channel("waiting")
+                    .onPostgresChange(table = "t") { _: JsonObject -> }
+                    .configurePostgresChanges(timeoutMs = 20_000)
+                    .subscribe() as ChannelSubscriptionImpl
+
+            val options = realtime.joinConfig(subscription)["postgres_changes_options"]
+
+            assertEquals(
+                buildJsonObject {
+                    put("wait", JsonPrimitive(true))
+                    put("timeout", JsonPrimitive(20_000L))
+                },
+                options,
+            )
+            assertEquals(30_000L, realtime.joinTimeoutMs(subscription))
+        }
+
+    @Test
+    fun test_joinConfig_waitWithoutBindings_isIgnored() =
+        runTest {
+            val realtime = realtime()
+            val subscription = realtime.channel("broadcast-only").configurePostgresChanges().subscribe() as ChannelSubscriptionImpl
+
+            assertFalse("postgres_changes_options" in realtime.joinConfig(subscription))
+            assertEquals(RealtimeConfig().connectionTimeoutMs, realtime.joinTimeoutMs(subscription))
+        }
+
+    @Test
+    fun test_broadcastPersisted_onPublicChannel_failsWithoutSending() =
+        runTest {
+            val subscription = realtime().channel("public-room").subscribe()
+
+            val result = subscription.broadcastPersisted("evt", buildJsonObject { })
+
+            assertIs<SupabaseResult.Failure>(result)
+        }
+
+    @Test
+    fun test_broadcastPersisted_beforeJoinCompletes_fails() =
+        runTest {
+            val subscription = realtime().channel("private-room").configurePrivate().subscribe()
+
+            val result = subscription.broadcastPersisted("evt", buildJsonObject { }, ttlSeconds = 60)
+
+            assertIs<SupabaseResult.Failure>(result)
+        }
 
     @Test
     fun test_typedChange_withRealtimeFilter_propagatesBindingConfig() =

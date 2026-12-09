@@ -27,9 +27,10 @@ public inline fun <reified T> RealtimeChannelBuilder.onPostgresChange(
     table: String? = null,
     filter: String? = null,
     event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+    select: List<String>? = null,
     crossinline onRow: suspend (T) -> Unit,
 ): RealtimeChannelBuilder =
-    onPostgresChange(schema = schema, table = table, filter = filter, event = event) { json ->
+    onPostgresChange(schema = schema, table = table, filter = filter, event = event, select = select) { json ->
         val row =
             try {
                 defaultJson.decodeFromJsonElement<T>(json)
@@ -50,6 +51,7 @@ public suspend inline fun <reified T> RealtimeClient.subscribeToPostgresChanges(
     table: String? = null,
     filter: String? = null,
     event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+    select: List<String>? = null,
     crossinline onRow: suspend (T) -> Unit,
 ): RealtimeSubscription =
     subscribe(channelName) {
@@ -58,6 +60,27 @@ public suspend inline fun <reified T> RealtimeClient.subscribeToPostgresChanges(
             table = table,
             filter = filter,
             event = event,
+            select = select,
             onRow = onRow,
         )
     }
+
+// Pre-1.1.0 signatures, kept so code compiled against 1.0.x still links.
+@Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+public inline fun <reified T> RealtimeChannelBuilder.onPostgresChange(
+    schema: String = "public",
+    table: String? = null,
+    filter: String? = null,
+    event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+    crossinline onRow: suspend (T) -> Unit,
+): RealtimeChannelBuilder = onPostgresChange<T>(schema, table, filter, event, null, onRow)
+
+@Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+public suspend inline fun <reified T> RealtimeClient.subscribeToPostgresChanges(
+    channelName: String,
+    schema: String = "public",
+    table: String? = null,
+    filter: String? = null,
+    event: PostgresChangeEvent = PostgresChangeEvent.ALL,
+    crossinline onRow: suspend (T) -> Unit,
+): RealtimeSubscription = subscribeToPostgresChanges<T>(channelName, schema, table, filter, event, null, onRow)

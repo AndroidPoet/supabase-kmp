@@ -443,9 +443,9 @@ Subscribes to database `postgres_changes` and delivers each affected row as a ra
 
 - `schema` — database schema, default `public`.
 - `table` — table to scope to; `null` watches the whole schema.
-- `filter` — a single `column=op.value` string; build it with
-  [`realtimeFilter`](#realtimefilter) rather than by hand. Realtime allows only
-  **one** filter per subscription.
+- `filter` — a `column=op.value` string (several comma-joined conditions are
+  ANDed); build it with [`realtimeFilter`](#realtimefilter) rather than by hand.
+- `select` — columns to receive instead of the full row (since 1.1.0).
 - `event` — narrow to one change type, default `ALL`.
 - `callback` — receives the row; the second overload also passes the resolved
   `PostgresChangeEvent` so one handler can branch on the change type.
@@ -911,21 +911,23 @@ class RealtimeFilter {
 }
 ```
 
-Builds the single server-side filter for a `postgres_changes` subscription
-without hand-writing the wire string. Realtime supports exactly **one** filter per
-subscription and a fixed operator set (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`,
-`in`) — setting more than one throws, as does a blank column.
+Builds the server-side filter for a `postgres_changes` subscription without
+hand-writing the wire string. Every condition you add must hold (Realtime ANDs
+comma-joined conditions); wrap conditions in `not { }` to negate them. A blank
+column throws.
 
 - `eq` / `neq` — equality and inequality, for strings, numbers or booleans.
-- `gt` / `gte` / `lt` / `lte` — numeric comparisons.
+- `gt` / `gte` / `lt` / `lte` — comparisons, for numbers or text such as timestamps.
 - `isIn` — `column IN (…)`, e.g. `isIn("status", listOf("open", "pending"))`.
+- `like` / `ilike` / `matches` / `imatches` — pattern and regex matches (since 1.1.0).
+- `isNull` / `isExactly` / `isDistinctFrom` — `IS` checks (since 1.1.0).
 - `build()` — returns the `column=op.value` string, or `null` if no operator was
   set.
 
-<Callout type="warning">
-Values are passed through verbatim — the DSL does not quote or escape them. Avoid
-values containing characters the `column=op.value` grammar is sensitive to,
-notably a `,` inside an `in (...)` list and the `=`/`.` separators.
+<Callout type="info">
+Since 1.1.0, a string value containing `,`, `(`, `)`, `"` or `\`, or leading or
+trailing whitespace, is wrapped in double quotes so the server reads it as one
+value. Column names are passed through verbatim.
 </Callout>
 
 ### `RealtimeFilterDsl`

@@ -80,6 +80,24 @@ public interface RealtimeSubscription {
     public suspend fun broadcast(event: String, payload: JsonObject)
 
     /**
+     * Broadcasts [payload] like [broadcast] and asks the server to store it, so
+     * clients that join later receive it through broadcast replay
+     * ([RealtimeChannelBuilder.configureBroadcastReplay]). The server keeps it for
+     * [ttlSeconds], or for its maximum retention when `null`.
+     *
+     * Storage is only allowed on private channels
+     * ([RealtimeChannelBuilder.configurePrivate]) and the channel must be
+     * subscribed; otherwise this returns [SupabaseResult.Failure] without sending.
+     * Like [broadcast] it does not wait for the server: a rejected store surfaces as
+     * a channel error event, not as this call's result.
+     */
+    public suspend fun broadcastPersisted(
+        event: String,
+        payload: JsonObject,
+        ttlSeconds: Long? = null,
+    ): SupabaseResult<Unit>
+
+    /**
      * Broadcasts a raw binary [payload] under the [event] name, sent over the
      * WebSocket as a binary frame instead of JSON. Received as
      * [RealtimeEvent.BinaryBroadcast] / `binaryBroadcastFlow`. Prefer this over
