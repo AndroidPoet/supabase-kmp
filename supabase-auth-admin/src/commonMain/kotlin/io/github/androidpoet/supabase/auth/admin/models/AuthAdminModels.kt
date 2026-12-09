@@ -252,6 +252,8 @@ public data class CustomProvider(
     @SerialName("discovery_document") public val discoveryDocument: OidcDiscoveryDocument? = null,
     @SerialName("created_at") public val createdAt: String? = null,
     @SerialName("updated_at") public val updatedAt: String? = null,
+    /** Raw identity-provider claim keys copied verbatim into the user's `custom_claims`. */
+    @SerialName("custom_claims_allowlist") public val customClaimsAllowlist: List<String>? = null,
 )
 
 @Serializable
@@ -275,6 +277,11 @@ public data class CustomProviderCreateRequest(
     @SerialName("token_url") public val tokenUrl: String? = null,
     @SerialName("userinfo_url") public val userInfoUrl: String? = null,
     @SerialName("jwks_uri") public val jwksUrl: String? = null,
+    /**
+     * Raw identity-provider claim keys to copy verbatim into the user's `custom_claims`
+     * (inside `identity_data` and `user_metadata`). Empty or `null` captures none.
+     */
+    @SerialName("custom_claims_allowlist") public val customClaimsAllowlist: List<String>? = null,
 ) {
     // Mask the client secret so it never leaks into logs or crash reports.
     override fun toString(): String =
@@ -284,7 +291,7 @@ public data class CustomProviderCreateRequest(
             "authorizationParams=$authorizationParams, enabled=$enabled, emailOptional=$emailOptional, " +
             "issuer=$issuer, discoveryUrl=$discoveryUrl, skipNonceCheck=$skipNonceCheck, " +
             "authorizationUrl=$authorizationUrl, tokenUrl=$tokenUrl, userInfoUrl=$userInfoUrl, " +
-            "jwksUrl=$jwksUrl)"
+            "jwksUrl=$jwksUrl, customClaimsAllowlist=$customClaimsAllowlist)"
 }
 
 @Serializable
@@ -306,6 +313,11 @@ public data class CustomProviderUpdateRequest(
     @SerialName("token_url") public val tokenUrl: String? = null,
     @SerialName("userinfo_url") public val userInfoUrl: String? = null,
     @SerialName("jwks_uri") public val jwksUrl: String? = null,
+    /**
+     * Raw identity-provider claim keys to copy verbatim into the user's `custom_claims`
+     * (inside `identity_data` and `user_metadata`). Empty or `null` captures none.
+     */
+    @SerialName("custom_claims_allowlist") public val customClaimsAllowlist: List<String>? = null,
 ) {
     // Mask the client secret so it never leaks into logs or crash reports.
     override fun toString(): String =
@@ -316,7 +328,7 @@ public data class CustomProviderUpdateRequest(
             "enabled=$enabled, emailOptional=$emailOptional, issuer=$issuer, " +
             "discoveryUrl=$discoveryUrl, skipNonceCheck=$skipNonceCheck, " +
             "authorizationUrl=$authorizationUrl, tokenUrl=$tokenUrl, userInfoUrl=$userInfoUrl, " +
-            "jwksUrl=$jwksUrl)"
+            "jwksUrl=$jwksUrl, customClaimsAllowlist=$customClaimsAllowlist)"
 }
 
 @Serializable
