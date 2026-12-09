@@ -44,7 +44,7 @@ Add the modules you need to your version catalog:
 
 ```toml
 [versions]
-supabase-kmp = "1.0.0"
+supabase-kmp = "1.1.0"
 
 [libraries]
 supabase-client = { module = "io.github.androidpoet:supabase-client", version.ref = "supabase-kmp" }
@@ -80,7 +80,7 @@ kotlin {
 
 ### BOM and published version catalog
 
-Both ship with every release after 1.0.0, so you can declare the version once.
+Both ship with every release from 1.1.0 on, so you can declare the version once.
 
 **BOM** — import `supabase-bom` and drop the version from each module:
 
@@ -88,7 +88,7 @@ Both ship with every release after 1.0.0, so you can declare the version once.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.androidpoet:supabase-bom:<version>"))
+            implementation(project.dependencies.platform("io.github.androidpoet:supabase-bom:1.1.0"))
             implementation("io.github.androidpoet:supabase-auth")
             implementation("io.github.androidpoet:supabase-database")
         }
@@ -103,7 +103,7 @@ instead of copying the coordinates above:
 dependencyResolutionManagement {
     versionCatalogs {
         create("supabase") {
-            from("io.github.androidpoet:supabase-version-catalog:<version>")
+            from("io.github.androidpoet:supabase-version-catalog:1.1.0")
         }
     }
 }
