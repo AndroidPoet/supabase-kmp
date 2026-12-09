@@ -15,7 +15,9 @@ import io.github.androidpoet.supabase.storage.models.IcebergTableMetadataRespons
 import io.github.androidpoet.supabase.storage.models.IcebergTableRegisterRequest
 import io.github.androidpoet.supabase.storage.models.IcebergUpdateNamespacePropertiesRequest
 import io.github.androidpoet.supabase.storage.models.IcebergUpdateNamespacePropertiesResponse
+import io.github.androidpoet.supabase.storage.models.LifecycleRule
 import io.github.androidpoet.supabase.storage.models.ObjectListV2Response
+import io.github.androidpoet.supabase.storage.models.ObjectVersion
 import io.github.androidpoet.supabase.storage.models.VectorBucket
 import io.github.androidpoet.supabase.storage.models.VectorBucketListResponse
 import io.github.androidpoet.supabase.storage.models.VectorData
@@ -28,6 +30,8 @@ import io.github.androidpoet.supabase.storage.models.VectorMatch
 import io.github.androidpoet.supabase.storage.models.VectorMetadataConfiguration
 import io.github.androidpoet.supabase.storage.models.VectorObject
 import io.github.androidpoet.supabase.storage.models.VectorQueryResponse
+import io.github.androidpoet.supabase.storage.models.VersionListing
+import io.github.androidpoet.supabase.storage.models.VersioningStatus
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -299,6 +303,7 @@ public interface StorageClient {
      * @param public when true, objects are readable via the public endpoint without a token.
      * @param fileSizeLimit optional per-object size cap in bytes; null leaves it unset.
      * @param allowedMimeTypes optional whitelist of accepted content types; null allows any.
+     * @param versioningStatus turns object versioning on for the bucket; see [VersioningStatus]. A new bucket can only start [VersioningStatus.DISABLED] or [VersioningStatus.ENABLED].
      */
     public suspend fun createBucket(
         id: String,
@@ -306,11 +311,14 @@ public interface StorageClient {
         public: Boolean = false,
         fileSizeLimit: Long? = null,
         allowedMimeTypes: List<String>? = null,
+        versioningStatus: VersioningStatus? = null,
     ): SupabaseResult<Bucket>
 
     /**
      * Updates the bucket [id]'s mutable attributes. Only non-null arguments are sent, so omitted
      * fields are left unchanged. See [createBucket] for the meaning of each attribute.
+     *
+     * @param versioningStatus [VersioningStatus.ENABLED] or [VersioningStatus.SUSPENDED]; versioning cannot be turned back to disabled.
      */
     public suspend fun updateBucket(
         id: String,
@@ -318,6 +326,7 @@ public interface StorageClient {
         public: Boolean? = null,
         fileSizeLimit: Long? = null,
         allowedMimeTypes: List<String>? = null,
+        versioningStatus: VersioningStatus? = null,
     ): SupabaseResult<Bucket>
 
     /** Deletes the bucket [id]. The bucket must be empty; see [clearBucket] to clear it first. */
@@ -332,6 +341,8 @@ public interface StorageClient {
      * When [metadata] is provided, it is Base64-encoded and sent in the
      * `x-metadata` request header so the server stores it as the object's user
      * metadata.
+     *
+     * @param contentEncoding sets the `Content-Encoding` the bytes are stored with (e.g. `gzip` for data you compressed yourself), so it is served back with that header.
      */
     public suspend fun upload(
         bucket: String,
@@ -341,6 +352,7 @@ public interface StorageClient {
         upsert: Boolean = false,
         cacheControl: Int? = null,
         metadata: JsonObject? = null,
+        contentEncoding: String? = null,
     ): SupabaseResult<String>
 
     /**
@@ -377,6 +389,8 @@ public interface StorageClient {
      * When [metadata] is provided, it is Base64-encoded and sent in the
      * `x-metadata` request header so the server stores it as the object's user
      * metadata.
+     *
+     * @param contentEncoding sets the `Content-Encoding` the bytes are stored with (e.g. `gzip` for data you compressed yourself), so it is served back with that header.
      */
     public suspend fun update(
         bucket: String,
@@ -386,6 +400,7 @@ public interface StorageClient {
         upsert: Boolean = false,
         cacheControl: Int? = null,
         metadata: JsonObject? = null,
+        contentEncoding: String? = null,
     ): SupabaseResult<String>
 
     /**
@@ -404,12 +419,15 @@ public interface StorageClient {
      * [download] decodes the body as UTF-8 text, which corrupts binary data.
      * An empty (zero-byte) object is returned as an empty [ByteArray], not a
      * failure.
+     *
+     * @param versionId fetch this specific version instead of the current one (versioned buckets).
      */
     public suspend fun downloadBytes(
         bucket: String,
         path: String,
         download: Boolean = false,
         fileName: String? = null,
+        versionId: String? = null,
     ): SupabaseResult<ByteArray>
 
     /** Binary download from the public endpoint. See [downloadBytes]. */
@@ -426,6 +444,8 @@ public interface StorageClient {
      * server-side resize/format/quality; the same options accepted by
      * [getAuthenticatedRenderUrl]. See [downloadBytes] for the binary-vs-text
      * rationale.
+     *
+     * @param versionId fetch this specific version instead of the current one (versioned buckets).
      */
     public suspend fun downloadBytes(
         bucket: String,
@@ -433,6 +453,7 @@ public interface StorageClient {
         transform: ImageTransformOptions,
         download: Boolean = false,
         fileName: String? = null,
+        versionId: String? = null,
     ): SupabaseResult<ByteArray>
 
     /**
@@ -475,8 +496,14 @@ public interface StorageClient {
      * Fetches an object's metadata ([FileObject]) without its body, via the authenticated
      * info endpoint (`/object/info`). Fails with `404` if the object does not exist; see
      * [exists] for a boolean check that swallows the not-found case.
+     *
+     * @param versionId describe this specific version instead of the current one (versioned buckets).
      */
-    public suspend fun info(bucket: String, path: String): SupabaseResult<FileObject>
+    public suspend fun info(
+        bucket: String,
+        path: String,
+        versionId: String? = null,
+    ): SupabaseResult<FileObject>
 
     /** Like [info] but from the public info endpoint (`/object/info/public`). */
     public suspend fun infoPublic(bucket: String, path: String): SupabaseResult<FileObject>
@@ -501,6 +528,8 @@ public interface StorageClient {
      * @param sortBy column to sort by; null leaves the server default ordering.
      * @param sortOrder ascending or descending order, applied when [sortBy] is set.
      * @param search case-insensitive filter applied server-side to entry names.
+     * @param noncurrentVersions whether to list older (noncurrent) versions of objects in versioned buckets; the server default excludes them.
+     * @param deleteMarkers whether to list the delete markers left by deleting objects in versioned buckets.
      */
     public suspend fun list(
         bucket: String,
@@ -510,6 +539,8 @@ public interface StorageClient {
         sortBy: String? = null,
         sortOrder: SortOrder = SortOrder.ASC,
         search: String? = null,
+        noncurrentVersions: VersionListing? = null,
+        deleteMarkers: VersionListing? = null,
     ): SupabaseResult<List<FileObject>>
 
     /**
@@ -524,6 +555,8 @@ public interface StorageClient {
      *   returning every descendant object.
      * @param sortBy column to sort by; null leaves the server default ordering.
      * @param sortOrder ascending or descending order, applied when [sortBy] is set.
+     * @param noncurrentVersions whether to list older (noncurrent) versions of objects in versioned buckets; the server default excludes them.
+     * @param deleteMarkers whether to list the delete markers left by deleting objects in versioned buckets.
      */
     public suspend fun listV2(
         bucket: String,
@@ -533,6 +566,8 @@ public interface StorageClient {
         withDelimiter: Boolean? = null,
         sortBy: String? = null,
         sortOrder: SortOrder = SortOrder.ASC,
+        noncurrentVersions: VersionListing? = null,
+        deleteMarkers: VersionListing? = null,
     ): SupabaseResult<ObjectListV2Response>
 
     /**
@@ -540,12 +575,14 @@ public interface StorageClient {
      * across buckets. Unlike [copy], the source no longer exists afterward.
      *
      * @param destinationBucket target bucket when moving across buckets; null moves within [bucket].
+     * @param sourceVersionId move this version of the source object instead of the current one.
      */
     public suspend fun move(
         bucket: String,
         fromPath: String,
         toPath: String,
         destinationBucket: String? = null,
+        sourceVersionId: String? = null,
     ): SupabaseResult<Unit>
 
     /**
@@ -563,6 +600,7 @@ public interface StorageClient {
      *
      * @param destinationBucket target bucket when copying across buckets; null copies within [bucket].
      * @param copyMetadata when true, also copy the object's user metadata to the destination.
+     * @param sourceVersionId copy this version of the source object instead of the current one.
      */
     public suspend fun copy(
         bucket: String,
@@ -570,6 +608,7 @@ public interface StorageClient {
         toPath: String,
         destinationBucket: String? = null,
         copyMetadata: Boolean? = null,
+        sourceVersionId: String? = null,
     ): SupabaseResult<Unit>
 
     /**
@@ -577,6 +616,34 @@ public interface StorageClient {
      * server reports as removed. Callers that don't need the removed set can ignore the value.
      */
     public suspend fun deleteObjects(bucket: String, paths: List<String>): SupabaseResult<List<FileObject>>
+
+    /**
+     * Deletes exact object versions, current or archived, in one request (versioned buckets).
+     * [deleteObjects] removes whatever version is current at each path (leaving a delete
+     * marker); this targets each `(path, versionId)` pair in [versions] instead.
+     */
+    public suspend fun deleteObjectVersions(
+        bucket: String,
+        versions: List<ObjectVersion>,
+    ): SupabaseResult<List<FileObject>>
+
+    /**
+     * Reads the bucket's lifecycle rules (`GET /bucket/{id}/lifecycle`). Rules expire the
+     * previous versions of objects, so they only act on buckets with versioning enabled.
+     */
+    public suspend fun getBucketLifecycle(id: String): SupabaseResult<List<LifecycleRule>>
+
+    /**
+     * Replaces the bucket's lifecycle rules with [rules] (`PUT /bucket/{id}/lifecycle`) and
+     * returns them as stored.
+     */
+    public suspend fun updateBucketLifecycle(
+        id: String,
+        rules: List<LifecycleRule>,
+    ): SupabaseResult<List<LifecycleRule>>
+
+    /** Removes every lifecycle rule from the bucket (`DELETE /bucket/{id}/lifecycle`). */
+    public suspend fun deleteBucketLifecycle(id: String): SupabaseResult<Unit>
 
     /**
      * Creates a time-limited signed download URL for a private object (`POST /object/sign`),
@@ -587,6 +654,7 @@ public interface StorageClient {
      *   served as an attachment.
      * @param fileName optional file name suggested for the saved attachment.
      * @param transform optional image transform to bake into the signed URL (render endpoint).
+     * @param versionId sign a URL for this specific version instead of the current one.
      */
     public suspend fun createSignedUrl(
         bucket: String,
@@ -595,6 +663,7 @@ public interface StorageClient {
         download: Boolean = false,
         fileName: String? = null,
         transform: ImageTransformOptions? = null,
+        versionId: String? = null,
     ): SupabaseResult<String>
 
     /**
@@ -653,6 +722,8 @@ public interface StorageClient {
      * When [metadata] is provided, it is Base64-encoded and sent in the
      * `x-metadata` request header so the server stores it as the object's user
      * metadata.
+     *
+     * @param contentEncoding sets the `Content-Encoding` the bytes are stored with (e.g. `gzip` for data you compressed yourself), so it is served back with that header.
      */
     public suspend fun uploadToSignedUrl(
         bucket: String,
@@ -663,6 +734,7 @@ public interface StorageClient {
         upsert: Boolean = false,
         cacheControl: Int? = null,
         metadata: JsonObject? = null,
+        contentEncoding: String? = null,
     ): SupabaseResult<String>
 
     /**
@@ -693,6 +765,7 @@ public interface StorageClient {
      *
      * @param download when true, append the `download` param so the object is served as an attachment.
      * @param fileName optional file name suggested for the saved attachment.
+     * @param versionId point the URL at this specific version instead of the current one.
      */
     public fun getPublicUrl(
         bucket: String,
@@ -700,6 +773,7 @@ public interface StorageClient {
         download: Boolean = false,
         fileName: String? = null,
         transform: ImageTransformOptions? = null,
+        versionId: String? = null,
     ): String
 
     /**
@@ -905,6 +979,138 @@ public interface StorageClient {
         indexName: String,
         keys: List<String>,
     ): SupabaseResult<Unit>
+
+    // ---- Pre-1.1.0 signatures, kept so code compiled against 1.0.x still links ----
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun createBucket(
+        id: String,
+        name: String,
+        public: Boolean = false,
+        fileSizeLimit: Long? = null,
+        allowedMimeTypes: List<String>? = null,
+    ): SupabaseResult<Bucket> = createBucket(id, name, public, fileSizeLimit, allowedMimeTypes, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun updateBucket(
+        id: String,
+        name: String? = null,
+        public: Boolean? = null,
+        fileSizeLimit: Long? = null,
+        allowedMimeTypes: List<String>? = null,
+    ): SupabaseResult<Bucket> = updateBucket(id, name, public, fileSizeLimit, allowedMimeTypes, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun upload(
+        bucket: String,
+        path: String,
+        data: ByteArray,
+        contentType: String = "application/octet-stream",
+        upsert: Boolean = false,
+        cacheControl: Int? = null,
+        metadata: JsonObject? = null,
+    ): SupabaseResult<String> = upload(bucket, path, data, contentType, upsert, cacheControl, metadata, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun update(
+        bucket: String,
+        path: String,
+        data: ByteArray,
+        contentType: String = "application/octet-stream",
+        upsert: Boolean = false,
+        cacheControl: Int? = null,
+        metadata: JsonObject? = null,
+    ): SupabaseResult<String> = update(bucket, path, data, contentType, upsert, cacheControl, metadata, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun uploadToSignedUrl(
+        bucket: String,
+        path: String,
+        token: String,
+        data: ByteArray,
+        contentType: String = "application/octet-stream",
+        upsert: Boolean = false,
+        cacheControl: Int? = null,
+        metadata: JsonObject? = null,
+    ): SupabaseResult<String> = uploadToSignedUrl(bucket, path, token, data, contentType, upsert, cacheControl, metadata, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun downloadBytes(
+        bucket: String,
+        path: String,
+        download: Boolean = false,
+        fileName: String? = null,
+    ): SupabaseResult<ByteArray> = downloadBytes(bucket, path, download, fileName, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun downloadBytes(
+        bucket: String,
+        path: String,
+        transform: ImageTransformOptions,
+        download: Boolean = false,
+        fileName: String? = null,
+    ): SupabaseResult<ByteArray> = downloadBytes(bucket, path, transform, download, fileName, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun info(bucket: String, path: String): SupabaseResult<FileObject> = info(bucket, path, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun list(
+        bucket: String,
+        prefix: String = "",
+        limit: Int = 100,
+        offset: Int = 0,
+        sortBy: String? = null,
+        sortOrder: SortOrder = SortOrder.ASC,
+        search: String? = null,
+    ): SupabaseResult<List<FileObject>> = list(bucket, prefix, limit, offset, sortBy, sortOrder, search, null, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun listV2(
+        bucket: String,
+        prefix: String? = null,
+        cursor: String? = null,
+        limit: Int? = null,
+        withDelimiter: Boolean? = null,
+        sortBy: String? = null,
+        sortOrder: SortOrder = SortOrder.ASC,
+    ): SupabaseResult<ObjectListV2Response> = listV2(bucket, prefix, cursor, limit, withDelimiter, sortBy, sortOrder, null, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun move(
+        bucket: String,
+        fromPath: String,
+        toPath: String,
+        destinationBucket: String? = null,
+    ): SupabaseResult<Unit> = move(bucket, fromPath, toPath, destinationBucket, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun copy(
+        bucket: String,
+        fromPath: String,
+        toPath: String,
+        destinationBucket: String? = null,
+        copyMetadata: Boolean? = null,
+    ): SupabaseResult<Unit> = copy(bucket, fromPath, toPath, destinationBucket, copyMetadata, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public suspend fun createSignedUrl(
+        bucket: String,
+        path: String,
+        expiresIn: Long,
+        download: Boolean = false,
+        fileName: String? = null,
+        transform: ImageTransformOptions? = null,
+    ): SupabaseResult<String> = createSignedUrl(bucket, path, expiresIn, download, fileName, transform, null)
+
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun getPublicUrl(
+        bucket: String,
+        path: String,
+        download: Boolean = false,
+        fileName: String? = null,
+        transform: ImageTransformOptions? = null,
+    ): String = getPublicUrl(bucket, path, download, fileName, transform, null)
 }
 
 /**
