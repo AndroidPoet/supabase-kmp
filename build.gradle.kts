@@ -1,3 +1,5 @@
+import io.github.androidpoet.supabase.Configuration
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
@@ -16,25 +18,7 @@ plugins {
 }
 
 // Published modules whose public API and coverage we track.
-val publishedModules =
-    listOf(
-        "supabase-core",
-        "supabase-client",
-        "supabase-auth",
-        "supabase-auth-admin",
-        "supabase-auth-google",
-        "supabase-auth-apple",
-        "supabase-auth-passkey",
-        "supabase-database",
-        "supabase-storage",
-        "supabase-realtime",
-        "supabase-functions",
-        "supabase-e2ee",
-        "supabase-sync-core",
-        "supabase-sync-sqldelight",
-        "supabase-sync",
-        "supabase-sync-paging",
-    )
+val publishedModules = Configuration.LIBRARY_MODULES
 
 // Validate the binary (ABI) compatibility of every published module so an
 // accidental public-API break is caught in review instead of by consumers.

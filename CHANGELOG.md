@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`supabase-bom`** — a Bill of Materials that pins every library module to the
+  release version, so consumers import one platform and omit per-module versions.
+- **`supabase-version-catalog`** — a published Gradle version catalog with an
+  accessor for every library, the BOM and the codegen plugin. (#100)
+
 ## 1.0.0 - 2026-06-26
 
 > **First stable release.** The public API is now committed and follows semantic
